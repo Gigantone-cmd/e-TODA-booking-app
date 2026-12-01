@@ -1,0 +1,291 @@
+{
+  "counters": {
+    "users": 7,
+    "studentProfiles": 3,
+    "drivers": 3,
+    "bookings": 7,
+    "trips": 3,
+    "notifications": 10
+  },
+  "users": [
+    {
+      "id": 1,
+      "fullName": "Niño Gigantone",
+      "email": "dispatcher@sorsu-etoda.ph",
+      "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
+      "role": "DISPATCHER",
+      "createdAt": "2026-11-13T07:51:18.562Z"
+    },
+    {
+      "id": 2,
+      "fullName": "Julius Glomar",
+      "email": "student1@sorsu.edu.ph",
+      "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
+      "role": "STUDENT",
+      "createdAt": "2026-11-13T10:11:18.562Z"
+    },
+    {
+      "id": 3,
+      "fullName": "Clarisse Mendoza",
+      "email": "student2@sorsu.edu.ph",
+      "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
+      "role": "STUDENT",
+      "createdAt": "2026-11-13T11:51:18.562Z"
+    },
+    {
+      "id": 4,
+      "fullName": "Marco Villareal",
+      "email": "student3@sorsu.edu.ph",
+      "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
+      "role": "STUDENT",
+      "createdAt": "2026-11-13T13:31:18.562Z"
+    },
+    {
+      "id": 5,
+      "fullName": "Arwin Gojo",
+      "email": "driver1@sorsu-etoda.ph",
+      "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
+      "role": "DRIVER",
+      "createdAt": "2026-11-13T15:11:18.562Z"
+    },
+    {
+      "id": 6,
+      "fullName": "Jamel Bitancor",
+      "email": "driver2@sorsu-etoda.ph",
+      "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
+      "role": "DRIVER",
+      "createdAt": "2026-11-13T16:01:18.562Z"
+    },
+    {
+      "id": 7,
+      "fullName": "Ramon Escober",
+      "email": "driver3@sorsu-etoda.ph",
+      "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
+      "role": "DRIVER",
+      "createdAt": "2026-11-13T16:51:18.562Z"
+    }
+  ],
+  "studentProfiles": [
+    {
+      "id": 1,
+      "userId": 2,
+      "studentNumber": "2023-0412-B",
+      "pickupAddress": "Zone 8 Boarding House, Bulan"
+    },
+    {
+      "id": 2,
+      "userId": 3,
+      "studentNumber": "2024-0189-B",
+      "pickupAddress": "Zone 4 Poblacion Gate, Bulan"
+    },
+    {
+      "id": 3,
+      "userId": 4,
+      "studentNumber": "2022-0731-B",
+      "pickupAddress": "Fabrica Road Dormitory, Bulan"
+    }
+  ],
+  "drivers": [
+    {
+      "id": 1,
+      "userId": 5,
+      "licenseNumber": "D04-21-008412",
+      "availability": "AVAILABLE"
+    },
+    {
+      "id": 2,
+      "userId": 6,
+      "licenseNumber": "D04-20-005931",
+      "availability": "AVAILABLE"
+    },
+    {
+      "id": 3,
+      "userId": 7,
+      "licenseNumber": "D04-19-003118",
+      "availability": "UNAVAILABLE"
+    }
+  ],
+  "bookings": [
+    {
+      "id": 1,
+      "studentProfileId": 1,
+      "assignedDriverId": null,
+      "pickupPoint": "Zone 8 Boarding House -> SorSU Bulan Main Gate",
+      "scheduledAt": "2026-11-14T08:36:18.562Z",
+      "contactNumber": "09171234501",
+      "status": "PENDING",
+      "notes": "Morning 8:00 AM laboratory class",
+      "createdAt": "2026-11-14T07:33:18.562Z"
+    },
+    {
+      "id": 2,
+      "studentProfileId": 2,
+      "assignedDriverId": 1,
+      "pickupPoint": "Zone 4 Poblacion Gate -> CICT Building",
+      "scheduledAt": "2026-11-14T08:16:18.562Z",
+      "contactNumber": "09182345612",
+      "status": "ASSIGNED",
+      "notes": "2 passengers with project boards",
+      "createdAt": "2026-11-14T07:09:18.562Z"
+    },
+    {
+      "id": 3,
+      "studentProfileId": 3,
+      "assignedDriverId": 2,
+      "pickupPoint": "Fabrica Road Dormitory -> SorSU Bulan Main Gate",
+      "scheduledAt": "2026-11-14T07:56:18.562Z",
+      "contactNumber": "09993456723",
+      "status": "IN_PROGRESS",
+      "notes": "Front gate waiting shed",
+      "createdAt": "2026-11-14T06:46:18.562Z"
+    },
+    {
+      "id": 4,
+      "studentProfileId": 1,
+      "assignedDriverId": 1,
+      "pickupPoint": "SorSU Bulan Main Gate -> Bulan Public Market Terminal",
+      "scheduledAt": "2026-11-14T04:51:18.562Z",
+      "contactNumber": "09171234501",
+      "status": "COMPLETED",
+      "notes": "Afternoon dismissal trip",
+      "createdAt": "2026-11-14T03:51:18.562Z"
+    },
+    {
+      "id": 5,
+      "studentProfileId": 2,
+      "assignedDriverId": null,
+      "pickupPoint": "Zone 4 Poblacion Gate -> SorSU Bulan Main Gate",
+      "scheduledAt": "2026-11-14T02:51:18.562Z",
+      "contactNumber": "09182345612",
+      "status": "CANCELLED",
+      "notes": "Class moved online",
+      "createdAt": "2026-11-14T01:51:18.562Z"
+    },
+    {
+      "id": 6,
+      "studentProfileId": 1,
+      "assignedDriverId": null,
+      "pickupPoint": "Obrero",
+      "scheduledAt": "2026-11-14T08:28:00.000Z",
+      "contactNumber": "09171234501",
+      "status": "PENDING",
+      "createdAt": "2026-11-14T08:00:50.742Z"
+    },
+    {
+      "id": 7,
+      "studentProfileId": 1,
+      "assignedDriverId": null,
+      "pickupPoint": "Zone 8 Boarding House",
+      "destination": "CICT Building",
+      "scheduledAt": "2026-11-14T09:11:30.627Z",
+      "contactNumber": "09171234501",
+      "status": "CANCELLED",
+      "createdAt": "2026-11-14T08:11:30.631Z"
+    }
+  ],
+  "trips": [
+    {
+      "id": 1,
+      "bookingId": 2,
+      "startedAt": null,
+      "completedAt": null,
+      "status": "SCHEDULED"
+    },
+    {
+      "id": 2,
+      "bookingId": 3,
+      "startedAt": "2026-11-14T07:47:18.562Z",
+      "completedAt": null,
+      "status": "IN_PROGRESS"
+    },
+    {
+      "id": 3,
+      "bookingId": 4,
+      "startedAt": "2026-11-14T04:53:18.562Z",
+      "completedAt": "2026-11-14T05:07:18.562Z",
+      "status": "COMPLETED"
+    }
+  ],
+  "notifications": [
+    {
+      "id": 1,
+      "userId": 1,
+      "bookingId": 1,
+      "message": "New pending advance booking #BK-0001 from Julius Glomar (Zone 8 Boarding House -> SorSU Bulan Main Gate).",
+      "createdAt": "2026-11-14T07:33:18.562Z",
+      "isRead": false
+    },
+    {
+      "id": 2,
+      "userId": 3,
+      "bookingId": 2,
+      "message": "Driver Arwin Gojo (D04-21-008412) has been assigned to your booking #BK-0002.",
+      "createdAt": "2026-11-14T07:16:18.562Z",
+      "isRead": false
+    },
+    {
+      "id": 3,
+      "userId": 5,
+      "bookingId": 2,
+      "message": "You have been assigned to booking #BK-0002: Zone 4 Poblacion Gate -> CICT Building.",
+      "createdAt": "2026-11-14T07:16:18.562Z",
+      "isRead": false
+    },
+    {
+      "id": 4,
+      "userId": 4,
+      "bookingId": 3,
+      "message": "Your trip #BK-0003 with driver Jamel Bitancor is now IN_PROGRESS.",
+      "createdAt": "2026-11-14T07:47:18.562Z",
+      "isRead": false
+    },
+    {
+      "id": 5,
+      "userId": 2,
+      "bookingId": 4,
+      "message": "Your trip #BK-0004 has been marked COMPLETED by driver Arwin Gojo.",
+      "createdAt": "2026-11-14T05:07:18.562Z",
+      "isRead": true
+    },
+    {
+      "id": 6,
+      "userId": 1,
+      "bookingId": 6,
+      "message": "New pending advance booking #BK-0006 from Julius Glomar (Obrero).",
+      "createdAt": "2026-11-14T08:00:50.742Z",
+      "isRead": false
+    },
+    {
+      "id": 7,
+      "userId": 2,
+      "bookingId": 6,
+      "message": "Booking #BK-0006 received and marked PENDING. A TODA dispatcher will assign an available driver.",
+      "createdAt": "2026-11-14T08:00:50.742Z",
+      "isRead": false
+    },
+    {
+      "id": 8,
+      "userId": 1,
+      "bookingId": 7,
+      "message": "New pending advance booking #BK-0007 from Julius Glomar (Zone 8 Boarding House -> CICT Building).",
+      "createdAt": "2026-11-14T08:11:30.632Z",
+      "isRead": false
+    },
+    {
+      "id": 9,
+      "userId": 2,
+      "bookingId": 7,
+      "message": "Booking #BK-0007 received and marked PENDING. A TODA dispatcher will assign an available driver.",
+      "createdAt": "2026-11-14T08:11:30.632Z",
+      "isRead": false
+    },
+    {
+      "id": 10,
+      "userId": 1,
+      "bookingId": 7,
+      "message": "Booking #BK-0007 was cancelled by student Julius Glomar.",
+      "createdAt": "2026-11-14T08:11:30.639Z",
+      "isRead": false
+    }
+  ]
+}
