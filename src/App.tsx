@@ -9,6 +9,7 @@ import {
   Star,
   UserCircle,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from './api/client';
 import { LandingAuthView } from './components/auth/LandingAuthView';
@@ -39,10 +40,13 @@ export default function App() {
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [mapsIssue, setMapsIssue] = useState<'quota' | 'referrer' | 'auth' | null>(null);
 
   useEffect(() => {
-    const onQuotaExceeded = () => setQuotaExceeded(true);
+    const onQuotaExceeded = (event: Event) => {
+      const detail = (event as CustomEvent<{ reason?: 'quota' | 'referrer' | 'auth' }>).detail;
+      setMapsIssue(detail?.reason || 'quota');
+    };
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
@@ -150,20 +154,62 @@ export default function App() {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   }
 
-  const quotaBanner = quotaExceeded ? (
-    <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-      <span>
-        Google Maps Platform quota reached. If you are the app owner, visit{' '}
-        <a
-          href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline font-semibold text-amber-950 hover:text-amber-800"
-        >
-          maps developer site
-        </a>{' '}
-        for instructions to update your account.
+  const quotaBanner = mapsIssue ? (
+    <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3">
+      <span className="text-center">
+        {mapsIssue === 'referrer' ? (
+          <>
+            Google Maps API key is not authorized for{' '}
+            <span className="font-mono font-semibold">{window.location.origin}</span>. Add this
+            domain to HTTP referrers in{' '}
+            <a
+              href="https://console.cloud.google.com/google/maps-apis/credentials?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              Google Cloud Console
+            </a>{' '}
+            or configure a production Maps key.
+          </>
+        ) : mapsIssue === 'auth' ? (
+          <>
+            Google Maps failed to authenticate. Check your{' '}
+            <span className="font-mono font-semibold">VITE_GOOGLE_MAPS_API_KEY</span> and enabled
+            Maps APIs in{' '}
+            <a
+              href="https://console.cloud.google.com/google/maps-apis/credentials?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              Google Cloud Console
+            </a>
+            .
+          </>
+        ) : (
+          <>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </>
+        )}
       </span>
+      <button
+        type="button"
+        onClick={() => setMapsIssue(null)}
+        aria-label="Dismiss Google Maps notice"
+        className="p-1 rounded hover:bg-amber-200/60 text-amber-900 shrink-0 transition-colors"
+      >
+        <X className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
     </div>
   ) : null;
 

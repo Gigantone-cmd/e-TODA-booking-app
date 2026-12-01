@@ -124,6 +124,14 @@ export function apiErrorHandler(
     });
     return;
   }
+  if (
+    err instanceof Error &&
+    typeof (err as Error & { status?: unknown }).status === 'number'
+  ) {
+    const status = (err as Error & { status: number }).status;
+    res.status(status).json({ error: err.message });
+    return;
+  }
   console.error('Unhandled API error:', err);
   res.status(500).json({ error: 'Internal server error.' });
 }

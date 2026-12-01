@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { db } from '../../src/db/index.ts';
+import { db, hasDatabaseConfig, pool } from '../../src/db/index.ts';
 import {
   bookings,
   dispatcherProfiles,
@@ -30,9 +30,144 @@ import type {
 } from '../domain/types.ts';
 import { hashPassword } from './password.ts';
 
+function getPgErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const errObj = error as { code?: unknown; cause?: unknown };
+  if (typeof errObj.code === 'string') return errObj.code;
+  if (errObj.cause && typeof errObj.cause === 'object') {
+    const causeCode = (errObj.cause as { code?: unknown }).code;
+    if (typeof causeCode === 'string') return causeCode;
+  }
+  return undefined;
+}
+
 function dbError(action: string, error: unknown): Error {
   console.error(`Database query failed (${action}):`, error);
+  if (
+    error instanceof Error &&
+    typeof (error as Error & { status?: unknown }).status === 'number'
+  ) {
+    return error;
+  }
+  const code = getPgErrorCode(error);
+  if (!hasDatabaseConfig()) {
+    return Object.assign(
+      new Error(
+        'Database is not configured. Add DATABASE_URL (from Supabase or Render PostgreSQL) in your environment variables.',
+      ),
+      { status: 503, cause: error },
+    );
+  }
+  if (
+    code === 'ECONNREFUSED' ||
+    code === 'ENOTFOUND' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ECONNRESET' ||
+    code === '28P01' ||
+    code === '3D000' ||
+    code === 'SELF_SIGNED_CERT_IN_CHAIN'
+  ) {
+    return Object.assign(
+      new Error(
+        'Unable to connect to PostgreSQL. Verify your DATABASE_URL credentials and SSL/network settings.',
+      ),
+      { status: 503, cause: error },
+    );
+  }
   return new Error('Database query failed. Please try again later.', { cause: error });
+}
+
+async function ensureExternalTablesExist(): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      uid TEXT NOT NULL UNIQUE,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      profile_picture_url TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS student_profiles (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      student_number TEXT NOT NULL,
+      pickup_address TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS drivers (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      license_number TEXT NOT NULL,
+      availability TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS dispatcher_profiles (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      dispatcher_code TEXT NOT NULL,
+      assigned_terminal TEXT NOT NULL,
+      contact_number TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS bookings (
+      id SERIAL PRIMARY KEY,
+      student_profile_id INTEGER NOT NULL REFERENCES student_profiles(id) ON DELETE CASCADE,
+      assigned_driver_id INTEGER REFERENCES drivers(id) ON DELETE SET NULL,
+      pickup_point TEXT NOT NULL,
+      destination TEXT NOT NULL,
+      scheduled_at TEXT NOT NULL,
+      contact_number TEXT NOT NULL,
+      status TEXT NOT NULL,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      fare_amount INTEGER NOT NULL DEFAULT 20,
+      payment_method TEXT NOT NULL DEFAULT 'CASH',
+      payment_status TEXT NOT NULL DEFAULT 'UNPAID',
+      payment_reference TEXT,
+      paid_at TEXT,
+      is_archived BOOLEAN NOT NULL DEFAULT FALSE,
+      archived_at TEXT,
+      archived_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS trips (
+      id SERIAL PRIMARY KEY,
+      booking_id INTEGER NOT NULL UNIQUE REFERENCES bookings(id) ON DELETE CASCADE,
+      driver_arrived_at TEXT,
+      started_at TEXT,
+      driver_dropped_off_at TEXT,
+      completed_at TEXT,
+      arrived_confirmed_at TEXT,
+      dropoff_issue_note TEXT,
+      dropoff_issue_reported_at TEXT,
+      status TEXT NOT NULL,
+      actual_speed_kmh INTEGER,
+      average_speed_kmh INTEGER,
+      speed_updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      is_read BOOLEAN NOT NULL DEFAULT FALSE
+    );
+
+    CREATE TABLE IF NOT EXISTS driver_reviews (
+      id SERIAL PRIMARY KEY,
+      booking_id INTEGER NOT NULL UNIQUE REFERENCES bookings(id) ON DELETE CASCADE,
+      driver_id INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+      student_profile_id INTEGER NOT NULL REFERENCES student_profiles(id) ON DELETE CASCADE,
+      rating INTEGER NOT NULL,
+      comment TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
 }
 
 function mapUser(row: typeof users.$inferSelect): User {
@@ -156,7 +291,17 @@ class PostgresPersistence {
 
     this.seedingPromise = (async () => {
       try {
-        const existing = await db.select({ id: users.id }).from(users).limit(1);
+        let existing: Array<{ id: number }>;
+        try {
+          existing = await db.select({ id: users.id }).from(users).limit(1);
+        } catch (err) {
+          if (getPgErrorCode(err) === '42P01') {
+            await ensureExternalTablesExist();
+            existing = await db.select({ id: users.id }).from(users).limit(1);
+          } else {
+            throw err;
+          }
+        }
         if (existing.length > 0) {
           this.seeded = true;
           return;

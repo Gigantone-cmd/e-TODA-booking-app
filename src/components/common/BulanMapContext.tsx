@@ -584,8 +584,20 @@ function BulanPlacesLoader({ apiKey, resolvingKey, children }: BulanPlacesLoader
   );
 }
 
+function normalizeMapsKey(raw: string | undefined): string {
+  const trimmed = (raw || '').trim();
+  if (
+    !trimmed ||
+    trimmed === 'MY_GOOGLE_MAPS_API_KEY' ||
+    trimmed === 'YOUR_GOOGLE_MAPS_API_KEY'
+  ) {
+    return '';
+  }
+  return trimmed;
+}
+
 export function BulanMapProvider({ children }: { children: ReactNode }) {
-  const envKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+  const envKey = normalizeMapsKey(import.meta.env.VITE_GOOGLE_MAPS_API_KEY);
   const [apiKey, setApiKey] = useState(envKey);
   const [resolvingKey, setResolvingKey] = useState(!envKey);
 
@@ -601,7 +613,7 @@ export function BulanMapProvider({ children }: { children: ReactNode }) {
       .then((res) => (res.ok ? res.json() : { apiKey: '' }))
       .then((data: { apiKey?: string }) => {
         if (!active) return;
-        setApiKey((data.apiKey || '').trim());
+        setApiKey(normalizeMapsKey(data.apiKey));
       })
       .catch(() => undefined)
       .finally(() => {

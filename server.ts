@@ -13,12 +13,19 @@ async function startServer() {
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/config/maps', (_req, res) => {
-    const apiKey =
+    const rawKey = (
       process.env.VITE_GOOGLE_MAPS_API_KEY ||
       process.env.GOOGLE_MAPS_API_KEY ||
       process.env.GOOGLE_MAPS_PLATFORM_API_KEY ||
       process.env.GMAPS_API_KEY ||
-      '';
+      ''
+    ).trim();
+    const apiKey =
+      !rawKey ||
+      rawKey === 'MY_GOOGLE_MAPS_API_KEY' ||
+      rawKey === 'YOUR_GOOGLE_MAPS_API_KEY'
+        ? ''
+        : rawKey;
     res.json({ apiKey });
   });
 
