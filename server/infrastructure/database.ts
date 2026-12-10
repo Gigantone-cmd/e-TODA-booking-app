@@ -62,7 +62,7 @@ function dbError(action: string, error: unknown): Error {
   if (!hasDatabaseConfig()) {
     return Object.assign(
       new Error(
-        'Database is not configured. Add DATABASE_URL (from Supabase or Render PostgreSQL) in your environment variables.',
+        'Database is not configured. Configure Cloud SQL (SQL_HOST, SQL_USER, SQL_PASSWORD, SQL_DB_NAME) or add DATABASE_URL in your environment variables.',
       ),
       { status: 503, cause: error },
     );
