@@ -263,15 +263,15 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
       <section id="top" className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-stretch">
-            <div className="lg:col-span-7 relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-900 shadow-md min-h-[240px] sm:min-h-[340px] lg:min-h-[440px] flex flex-col justify-start p-5 sm:p-8">
+            <div className="lg:col-span-7 relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-900 shadow-md min-h-[260px] sm:min-h-[360px] lg:min-h-[440px] flex flex-col justify-start p-5 sm:p-8">
               <img
-                src="/assets/aistudio/914964764_1648972429968247_8082216865935701950_n_093d5a99.jpg"
-                alt="Tricycle drivers lined up for campus and town dispatch"
+                src="/assets/aistudio/image_4cfada22.png"
+                alt="Sorsogon State University – Bulan Campus main entrance gate"
                 className="absolute inset-0 w-full h-full object-cover object-center"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-b from-zinc-950/85 via-zinc-950/35 to-zinc-950/10"
+                className="absolute inset-0 bg-gradient-to-b from-zinc-950/80 via-zinc-950/25 to-transparent"
               />
               <div className="relative z-10 max-w-2xl">
                 <p className="text-xs font-semibold text-ssu-gold-300 tracking-wide drop-shadow-sm">
@@ -766,19 +766,30 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
         className="bg-white dark:bg-zinc-900 py-10 sm:py-14 border-b border-zinc-200 dark:border-zinc-800"
       >
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-wider text-ssu-maroon-700 dark:text-rose-400">
-              About Us
-            </p>
-            <h2 className="mt-2 text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Coordinated Tricycle Mobility for SorSU – Bulan Campus &amp; Local Barangays
-            </h2>
-            <p className="mt-3 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
-              e-TODA Bulan is a campus-focused tricycle booking and dispatch coordination platform
-              built for Sorsogon State University – Bulan Campus students, boarders, local TODA
-              drivers, and terminal dispatchers. We connect commuters with verified local drivers
-              using standardized barangay fares, scheduled pickups, and live trip monitoring.
-            </p>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+            <div className="lg:col-span-7">
+              <p className="text-xs font-bold uppercase tracking-wider text-ssu-maroon-700 dark:text-rose-400">
+                About Us
+              </p>
+              <h2 className="mt-2 text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+                Coordinated Tricycle Mobility for SorSU – Bulan Campus &amp; Local Barangays
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                e-TODA Bulan is a campus-focused tricycle booking and dispatch coordination platform
+                built for Sorsogon State University – Bulan Campus students, boarders, local TODA
+                drivers, and terminal dispatchers. We connect commuters with verified local drivers
+                using standardized barangay fares, scheduled pickups, and live trip monitoring.
+              </p>
+            </div>
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm aspect-[16/10] bg-zinc-100 dark:bg-zinc-800">
+                <img
+                  src="/assets/aistudio/914964764_1648972429968247_8082216865935701950_n_093d5a99.jpg"
+                  alt="Local TODA tricycles lined up for campus and town dispatch in Bulan"
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>
