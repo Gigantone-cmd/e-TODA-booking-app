@@ -15,6 +15,7 @@ import {
 import type { AuthSession, UserRole } from '../../types/etoda';
 import { BulanMapPanel } from '../common/BulanMapPanel';
 import { ThemeToggleButton } from '../common/ThemeToggleButton';
+import sorsuCampusHero4k from '../../assets/images/sorsu_campus_4k_uhd.jpg';
 
 interface LandingAuthViewProps {
   onAuthenticated: (session: AuthSession) => void;
@@ -227,6 +228,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
             <img
               src="/assets/aistudio/ssu-logo_770acbe2.webp"
               alt="Sorsogon State University seal"
+              referrerPolicy="no-referrer"
               className="w-7 h-7 object-contain shrink-0"
             />
             <span>e-TODA Bulan</span>
@@ -265,8 +267,9 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-stretch">
             <div className="lg:col-span-7 relative overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-900 shadow-md min-h-[260px] sm:min-h-[360px] lg:min-h-[440px] flex flex-col justify-start p-5 sm:p-8">
               <img
-                src="/assets/aistudio/image_4cfada22.png"
-                alt="Sorsogon State University – Bulan Campus main entrance gate"
+                src={sorsuCampusHero4k}
+                alt="Sorsogon State University – Bulan Campus main entrance gate in 4K HD"
+                referrerPolicy="no-referrer"
                 className="absolute inset-0 w-full h-full object-cover object-center"
               />
               <div
@@ -786,6 +789,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                 <img
                   src="/assets/aistudio/914964764_1648972429968247_8082216865935701950_n_093d5a99.jpg"
                   alt="Local TODA tricycles lined up for campus and town dispatch in Bulan"
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-center"
                 />
               </div>
