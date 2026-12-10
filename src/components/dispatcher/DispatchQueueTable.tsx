@@ -105,14 +105,14 @@ export function DispatchQueueTable({
   }, [bookings, statusFilter, searchQuery]);
 
   return (
-    <section className="bg-white border border-zinc-200 rounded-xl overflow-hidden">
-      <div className="px-4 sm:px-6 py-4 border-b border-zinc-200 flex flex-col gap-4">
+    <section className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+      <div className="px-4 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-zinc-900">
+            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
               Advance Booking Dispatch Queue
             </h2>
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Assign available drivers to pending bookings, manage active dispatches, or
               archive closed transactions.
             </p>
@@ -123,9 +123,9 @@ export function DispatchQueueTable({
               type="button"
               disabled={archivingAll}
               onClick={onArchiveAllClosed}
-              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
             >
-              <Archive className="w-3.5 h-3.5 text-zinc-600" aria-hidden="true" />
+              <Archive className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
               <span className="tabular-nums">
                 {archivingAll
                   ? 'Archiving...'
@@ -138,7 +138,7 @@ export function DispatchQueueTable({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 min-w-0">
           <div className="relative">
             <Search
-              className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -146,11 +146,11 @@ export function DispatchQueueTable({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search student, #BK, route..."
-              className="pl-8 pr-3 py-1.5 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 w-full sm:w-56"
+              className="pl-8 pr-3 py-1.5 text-xs bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 w-full sm:w-56"
             />
           </div>
 
-          <div className="flex items-center gap-1 p-1 bg-zinc-100 rounded-lg max-w-full overflow-x-auto">
+          <div className="flex items-center gap-1 p-1 bg-zinc-100 dark:bg-zinc-800 rounded-lg max-w-full overflow-x-auto">
             {(
               [
                 'ALL',
@@ -169,8 +169,8 @@ export function DispatchQueueTable({
                 onClick={() => setStatusFilter(tab)}
                 className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                   statusFilter === tab
-                    ? 'bg-white text-zinc-900 shadow-sm'
-                    : 'text-zinc-600 hover:text-zinc-900'
+                    ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                    : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100'
                 }`}
               >
                 {tab === 'ALL'
@@ -188,12 +188,12 @@ export function DispatchQueueTable({
 
       {filteredBookings.length === 0 ? (
         <div className="px-4 sm:px-6 py-14 text-center">
-          <p className="text-sm font-medium text-zinc-900">
+          <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
             {statusFilter === 'ARCHIVED'
               ? 'No archived transactions'
               : 'No bookings in this view'}
           </p>
-          <p className="text-xs text-zinc-500 mt-1">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             {statusFilter === 'ARCHIVED'
               ? 'Completed, cancelled, or rejected bookings that you archive will appear here.'
               : 'Try clearing the search query or selecting All statuses.'}
@@ -202,7 +202,7 @@ export function DispatchQueueTable({
       ) : (
         <>
           {/* Mobile Card List (< md) */}
-          <div className="md:hidden divide-y divide-zinc-100">
+          <div className="md:hidden divide-y divide-zinc-100 dark:divide-zinc-800">
             {filteredBookings.map((booking) => {
               const isClosed = ARCHIVABLE_STATUSES.has(booking.status);
               const isBusy = archivingId === booking.id;
@@ -210,32 +210,32 @@ export function DispatchQueueTable({
                 <div key={booking.id} className="p-4 space-y-3 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-mono font-bold text-zinc-900 tabular-nums">
+                      <div className="font-mono font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
                         {booking.referenceCode}
                       </div>
-                      <div className="font-medium text-zinc-900 mt-0.5">
+                      <div className="font-medium text-zinc-900 dark:text-zinc-100 mt-0.5">
                         {booking.studentName}{' '}
-                        <span className="font-mono text-zinc-500 font-normal">
+                        <span className="font-mono text-zinc-500 dark:text-zinc-400 font-normal">
                           ({booking.studentNumber})
                         </span>
                       </div>
-                      <div className="text-[11px] font-mono text-zinc-500 tabular-nums">
+                      <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 tabular-nums">
                         {booking.contactNumber} · {formatDateTime(booking.scheduledAt)}
                       </div>
                     </div>
                     <BookingStatusText status={booking.status} />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-zinc-50 border border-zinc-200 rounded-lg p-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700 rounded-lg p-3">
                     <div>
-                      <div className="text-[11px] text-zinc-500">Pickup</div>
-                      <div className="font-semibold text-zinc-900 mt-0.5">
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">Pickup</div>
+                      <div className="font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
                         {booking.pickupPoint}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-zinc-500">Destination</div>
-                      <div className="font-semibold text-zinc-900 mt-0.5">
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">Destination</div>
+                      <div className="font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
                         {booking.destination}
                       </div>
                     </div>
@@ -243,7 +243,7 @@ export function DispatchQueueTable({
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-semibold text-zinc-900 tabular-nums">
+                      <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                         {formatCurrencyPeso(booking.fareAmount)}
                       </span>
                       <PaymentStatusText
@@ -251,25 +251,25 @@ export function DispatchQueueTable({
                         method={booking.paymentMethod}
                       />
                     </div>
-                    <div className="text-zinc-600">
+                    <div className="text-zinc-600 dark:text-zinc-400">
                       {booking.driverName ? (
                         <span>
                           Driver:{' '}
-                          <span className="font-medium text-zinc-900">
+                          <span className="font-medium text-zinc-900 dark:text-zinc-100">
                             {booking.driverName}
                           </span>
                         </span>
                       ) : (
-                        <span className="text-zinc-400">Unassigned</span>
+                        <span className="text-zinc-400 dark:text-zinc-500">Unassigned</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100">
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
                     <button
                       type="button"
                       onClick={() => onInspect(booking)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg transition-colors"
                     >
                       <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>View</span>
@@ -282,8 +282,8 @@ export function DispatchQueueTable({
                           onClick={() => onRecordPayment(booking)}
                           className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
                             booking.paymentStatus === 'PAID'
-                              ? 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
-                              : 'text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100'
+                              ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                              : 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60'
                           }`}
                         >
                           <Banknote className="w-3.5 h-3.5" aria-hidden="true" />
@@ -305,7 +305,7 @@ export function DispatchQueueTable({
                         <button
                           type="button"
                           onClick={() => onReject(booking)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 border border-red-200 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg transition-colors"
                         >
                           <Ban className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Reject</span>
@@ -319,7 +319,7 @@ export function DispatchQueueTable({
                         <button
                           type="button"
                           onClick={() => onViewTransit(booking)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 hover:bg-ssu-maroon-50 border border-ssu-maroon-200 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 dark:text-rose-300 hover:bg-ssu-maroon-50 dark:hover:bg-ssu-maroon-950/60 border border-ssu-maroon-200 dark:border-rose-800 rounded-lg transition-colors"
                         >
                           <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Transit</span>
@@ -344,7 +344,7 @@ export function DispatchQueueTable({
                       <button
                         type="button"
                         onClick={() => onCancelAssignment(booking)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg transition-colors"
                       >
                         <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Cancel Assignment</span>
@@ -355,7 +355,7 @@ export function DispatchQueueTable({
                         type="button"
                         disabled={isBusy}
                         onClick={() => onArchive(booking)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors disabled:opacity-60"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg transition-colors disabled:opacity-60"
                       >
                         <Archive className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{isBusy ? 'Archiving...' : 'Archive'}</span>
@@ -366,7 +366,7 @@ export function DispatchQueueTable({
                         type="button"
                         disabled={isBusy}
                         onClick={() => onUnarchive(booking)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 hover:bg-ssu-maroon-50 border border-ssu-maroon-200 rounded-lg transition-colors disabled:opacity-60"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 dark:text-rose-300 hover:bg-ssu-maroon-50 dark:hover:bg-ssu-maroon-950/60 border border-ssu-maroon-200 dark:border-rose-800 rounded-lg transition-colors disabled:opacity-60"
                       >
                         <ArchiveRestore className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{isBusy ? 'Restoring...' : 'Restore'}</span>
@@ -376,7 +376,7 @@ export function DispatchQueueTable({
                       <button
                         type="button"
                         onClick={() => onDelete(booking)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 border border-red-200 rounded-lg transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Delete</span>
@@ -391,7 +391,7 @@ export function DispatchQueueTable({
           <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-zinc-50 border-b border-zinc-200 text-xs font-medium text-zinc-500">
+              <tr className="bg-zinc-50 dark:bg-zinc-800/70 border-b border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 <th className="py-3 px-6 whitespace-nowrap">Ref</th>
                 <th className="py-3 px-4">Student / Boarder</th>
                 <th className="py-3 px-4">Pickup Point</th>
@@ -402,41 +402,41 @@ export function DispatchQueueTable({
                 <th className="py-3 px-6 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100 text-sm">
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800 text-sm">
               {filteredBookings.map((booking) => {
                 const isClosed = ARCHIVABLE_STATUSES.has(booking.status);
                 const isBusy = archivingId === booking.id;
                 return (
-                  <tr key={booking.id} className="hover:bg-zinc-50/60 transition-colors">
-                    <td className="py-3.5 px-6 font-mono text-xs font-semibold text-zinc-900 tabular-nums whitespace-nowrap">
+                  <tr key={booking.id} className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/50 transition-colors">
+                    <td className="py-3.5 px-6 font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums whitespace-nowrap">
                       {booking.referenceCode}
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="text-sm font-medium text-zinc-900">
+                      <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                         {booking.studentName}
                       </div>
-                      <div className="text-xs text-zinc-500 font-mono tabular-nums mt-0.5">
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400 font-mono tabular-nums mt-0.5">
                         {booking.studentNumber} · {booking.contactNumber}
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="text-sm font-medium text-zinc-900">
+                      <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                         {booking.pickupPoint}
                       </div>
-                      <div className="text-xs text-zinc-500 tabular-nums mt-0.5">
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
                         Pickup {formatDateTime(booking.scheduledAt)}
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="text-sm text-zinc-900">{booking.destination}</div>
+                      <div className="text-sm text-zinc-900 dark:text-zinc-100">{booking.destination}</div>
                       {booking.notes && (
-                        <div className="text-xs text-zinc-500 mt-0.5">{booking.notes}</div>
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{booking.notes}</div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <BookingStatusText status={booking.status} />
                       {booking.status === 'IN_PROGRESS' && booking.trip?.dropoffIssueNote && (
-                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 tabular-nums">
+                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
                           <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                           <span>Drop-off issue reported</span>
                         </div>
@@ -444,26 +444,26 @@ export function DispatchQueueTable({
                       {booking.status === 'IN_PROGRESS' &&
                         !booking.trip?.dropoffIssueNote &&
                         booking.trip?.driverDroppedOffAt && (
-                          <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 tabular-nums">
+                          <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 tabular-nums">
                             <MapPin className="w-3 h-3" aria-hidden="true" />
                             <span>Awaiting commuter confirmation</span>
                           </div>
                         )}
                       {booking.trip?.arrivedConfirmedAt && (
-                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 tabular-nums">
+                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 tabular-nums">
                           <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                           <span>Commuter confirmed arrival</span>
                         </div>
                       )}
                       {booking.isArchived && booking.archivedAt && (
-                        <div className="text-[11px] text-zinc-400 mt-0.5 tabular-nums">
+                        <div className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5 tabular-nums">
                           Archived {formatDateTime(booking.archivedAt)}
                         </div>
                       )}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-zinc-900 tabular-nums">
+                        <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                           {formatCurrencyPeso(booking.fareAmount)}
                         </span>
                         <PaymentStatusText
@@ -471,7 +471,7 @@ export function DispatchQueueTable({
                           method={booking.paymentMethod}
                         />
                       </div>
-                      <div className="text-[11px] text-zinc-500 mt-0.5">
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                         {formatPaymentMethod(booking.paymentMethod)}
                         {booking.paymentReference ? ` · ${booking.paymentReference}` : ''}
                       </div>
@@ -479,14 +479,14 @@ export function DispatchQueueTable({
                     <td className="py-3.5 px-4 text-xs">
                       {booking.driverName ? (
                         <div>
-                          <div className="font-medium text-zinc-900">
+                          <div className="font-medium text-zinc-900 dark:text-zinc-100">
                             {booking.driverName}
                           </div>
-                          <div className="text-zinc-500 font-mono mt-0.5">
+                          <div className="text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
                             {booking.driverLicenseNumber}
                           </div>
                           {booking.review ? (
-                            <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 tabular-nums">
+                            <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 tabular-nums">
                               <Star
                                 className="w-3 h-3 fill-amber-500 text-amber-500"
                                 aria-hidden="true"
@@ -495,7 +495,7 @@ export function DispatchQueueTable({
                             </div>
                           ) : (
                             booking.driverAverageRating !== null && (
-                              <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-600 tabular-nums">
+                              <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-400 tabular-nums">
                                 <Star
                                   className="w-3 h-3 fill-amber-500 text-amber-500"
                                   aria-hidden="true"
@@ -509,7 +509,7 @@ export function DispatchQueueTable({
                           )}
                         </div>
                       ) : (
-                        <span className="text-zinc-400">Unassigned</span>
+                        <span className="text-zinc-400 dark:text-zinc-500">Unassigned</span>
                       )}
                     </td>
                     <td className="py-3.5 px-6 text-right whitespace-nowrap">
@@ -517,7 +517,7 @@ export function DispatchQueueTable({
                         <button
                           type="button"
                           onClick={() => onInspect(booking)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg transition-colors"
                         >
                           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>View</span>
@@ -530,8 +530,8 @@ export function DispatchQueueTable({
                               onClick={() => onRecordPayment(booking)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
                                 booking.paymentStatus === 'PAID'
-                                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
-                                  : 'text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100'
+                                  ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                                  : 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60'
                               }`}
                             >
                               <Banknote className="w-3.5 h-3.5" aria-hidden="true" />
@@ -553,7 +553,7 @@ export function DispatchQueueTable({
                             <button
                               type="button"
                               onClick={() => onReject(booking)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 border border-red-200 rounded-lg transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg transition-colors whitespace-nowrap"
                             >
                               <Ban className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Reject</span>
@@ -567,7 +567,7 @@ export function DispatchQueueTable({
                             <button
                               type="button"
                               onClick={() => onViewTransit(booking)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 hover:bg-ssu-maroon-50 border border-ssu-maroon-200 rounded-lg transition-colors whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 dark:text-rose-300 hover:bg-ssu-maroon-50 dark:hover:bg-ssu-maroon-950/60 border border-ssu-maroon-200 dark:border-rose-800 rounded-lg transition-colors whitespace-nowrap"
                             >
                               <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Transit</span>
@@ -592,7 +592,7 @@ export function DispatchQueueTable({
                           <button
                             type="button"
                             onClick={() => onCancelAssignment(booking)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg transition-colors whitespace-nowrap"
                           >
                             <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Cancel Assignment</span>
@@ -603,7 +603,7 @@ export function DispatchQueueTable({
                             type="button"
                             disabled={isBusy}
                             onClick={() => onArchive(booking)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
                           >
                             <Archive className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{isBusy ? 'Archiving...' : 'Archive'}</span>
@@ -614,7 +614,7 @@ export function DispatchQueueTable({
                             type="button"
                             disabled={isBusy}
                             onClick={() => onUnarchive(booking)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 hover:bg-ssu-maroon-50 border border-ssu-maroon-200 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ssu-maroon-700 dark:text-rose-300 hover:bg-ssu-maroon-50 dark:hover:bg-ssu-maroon-950/60 border border-ssu-maroon-200 dark:border-rose-800 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
                           >
                             <ArchiveRestore className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{isBusy ? 'Restoring...' : 'Restore'}</span>
@@ -624,7 +624,7 @@ export function DispatchQueueTable({
                           <button
                             type="button"
                             onClick={() => onDelete(booking)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 border border-red-200 rounded-lg transition-colors whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg transition-colors whitespace-nowrap"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Delete</span>

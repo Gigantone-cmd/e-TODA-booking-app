@@ -1,15 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import {
-  APILoadingStatus,
-  AdvancedMarker,
-  InfoWindow,
-  Map as GoogleMap,
-  Pin,
-  useAdvancedMarkerRef,
-  useApiLoadingStatus,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
 import {
   CheckCircle2,
   Clock,
@@ -27,10 +17,11 @@ import {
 import type { EnrichedBooking } from '../../types/etoda';
 import { estimateBulanTravelTime } from '../../../shared/bulanFares';
 import {
+  BULAN_FALLBACK_CENTER,
   BULAN_MAP_BOUNDS,
-  triggerQuotaBannerIfNeeded,
   useBulanMapContext,
 } from '../common/BulanMapContext';
+import type { LatLngLiteral } from '../common/BulanMapContext';
 import {
   BookingStatusText,
   formatDateTime,
@@ -50,7 +41,7 @@ interface DispatcherTransitViewProps {
 interface ResolvedPoint {
   name: string;
   address: string;
-  position: google.maps.LatLngLiteral;
+  position: LatLngLiteral;
 }
 
 interface RouteSummary {
@@ -72,10 +63,7 @@ function formatElapsedSince(isoString?: string | null): string | null {
   return `${hrs}h ${mins}m in transit`;
 }
 
-function computeStraightLineKm(
-  a: google.maps.LatLngLiteral,
-  b: google.maps.LatLngLiteral,
-): number {
+function computeStraightLineKm(a: LatLngLiteral, b: LatLngLiteral): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371;
   const dLat = toRad(b.lat - a.lat);
@@ -88,58 +76,26 @@ function computeStraightLineKm(
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function TransitPointMarker({
-  point,
-  roleLabel,
-  glyphText,
-  colors,
-  isSelected,
-  onSelect,
-  onClose,
-}: {
-  point: ResolvedPoint;
-  roleLabel: string;
-  glyphText: string;
-  colors: { background: string; borderColor: string; glyphColor: string };
-  isSelected: boolean;
-  onSelect: () => void;
-  onClose: () => void;
-}) {
-  const [markerRef, marker] = useAdvancedMarkerRef();
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
-  return (
-    <>
-      <AdvancedMarker
-        ref={markerRef}
-        position={point.position}
-        title={`${roleLabel}: ${point.name}`}
-        onClick={onSelect}
-      >
-        <Pin
-          background={colors.background}
-          borderColor={colors.borderColor}
-          glyphColor={colors.glyphColor}
-          glyphText={glyphText}
-          scale={1.15}
-        />
-      </AdvancedMarker>
-      {isSelected && marker && (
-        <InfoWindow anchor={marker} maxWidth={250} onCloseClick={onClose}>
-          <div className="p-1 text-zinc-900">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-ssu-maroon-700">
-              {roleLabel}
-            </div>
-            <div className="text-xs font-semibold text-zinc-900 mt-0.5">
-              {point.name}
-            </div>
-            <div className="text-[11px] text-zinc-600 mt-0.5 leading-snug">
-              {point.address}
-            </div>
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
+function createTransitPinIcon(
+  label: string,
+  colors: { background: string; borderColor: string; glyphColor: string },
+): L.DivIcon {
+  return L.divIcon({
+    className: 'etoda-transit-pin',
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    popupAnchor: [0, -16],
+    html: `<div style="width:30px;height:30px;border-radius:9999px;background:${colors.background};border:2px solid ${colors.borderColor};color:${colors.glyphColor};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${escapeHtml(label)}</div>`,
+  });
 }
 
 function TransitRouteMap({
@@ -147,49 +103,95 @@ function TransitRouteMap({
 }: {
   selectedBooking: EnrichedBooking | null;
 }) {
-  const {
-    apiKey,
-    resolvingKey,
-    bulanCenter,
-    resolvedMarkers,
-    locateTextQuery,
-  } = useBulanMapContext();
+  const { bulanCenter, resolvedMarkers, locateTextQuery } = useBulanMapContext();
 
-  const mapInstanceId = useId();
-  const map = useMap(mapInstanceId);
-  const placesLib = useMapsLibrary('places');
-  const routesLib = useMapsLibrary('routes');
-  const loadingStatus = useApiLoadingStatus();
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const streetLayerRef = useRef<L.TileLayer | null>(null);
+  const satelliteLayerRef = useRef<L.TileLayer | null>(null);
+  const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+  const geocodeCacheRef = useRef<Record<string, ResolvedPoint>>({});
 
   const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'hybrid'>('roadmap');
   const [pickupPoint, setPickupPoint] = useState<ResolvedPoint | null>(null);
   const [destinationPoint, setDestinationPoint] = useState<ResolvedPoint | null>(null);
-  const [activeInfo, setActiveInfo] = useState<'pickup' | 'destination' | null>(null);
   const [routeSummary, setRouteSummary] = useState<RouteSummary | null>(null);
   const [resolvingRoute, setResolvingRoute] = useState(false);
 
-  const geocodeCacheRef = useRef<Record<string, ResolvedPoint>>({});
-  const routePolylinesRef = useRef<google.maps.Polyline[]>([]);
-  const fallbackPolylineRef = useRef<google.maps.Polyline | null>(null);
-  const initialFramedRef = useRef(false);
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container || mapRef.current) return;
+
+    const bounds = L.latLngBounds(
+      [BULAN_MAP_BOUNDS.south, BULAN_MAP_BOUNDS.west],
+      [BULAN_MAP_BOUNDS.north, BULAN_MAP_BOUNDS.east],
+    );
+
+    const map = L.map(container, {
+      center: [BULAN_FALLBACK_CENTER.lat, BULAN_FALLBACK_CENTER.lng],
+      zoom: 14,
+      minZoom: 12,
+      maxZoom: 19,
+      maxBounds: bounds.pad(0.05),
+      zoomControl: true,
+    });
+
+    const streetLayer = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+      },
+    );
+
+    const satelliteLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19,
+      },
+    );
+
+    streetLayer.addTo(map);
+    const overlayGroup = L.layerGroup().addTo(map);
+
+    mapRef.current = map;
+    streetLayerRef.current = streetLayer;
+    satelliteLayerRef.current = satelliteLayer;
+    overlayGroupRef.current = overlayGroup;
+
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+      map.remove();
+      mapRef.current = null;
+      streetLayerRef.current = null;
+      satelliteLayerRef.current = null;
+      overlayGroupRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
-    if (!map || initialFramedRef.current) return;
-    const campus = resolvedMarkers.find((l) => l.category === 'campus');
-    if (campus) {
-      map.setCenter(campus.position);
-      map.setZoom(14);
-      initialFramedRef.current = true;
-    } else if (bulanCenter) {
-      map.setCenter(bulanCenter);
-      map.setZoom(14);
-      initialFramedRef.current = true;
+    const map = mapRef.current;
+    const street = streetLayerRef.current;
+    const sat = satelliteLayerRef.current;
+    if (!map || !street || !sat) return;
+
+    if (mapTypeId === 'roadmap') {
+      if (map.hasLayer(sat)) map.removeLayer(sat);
+      if (!map.hasLayer(street)) street.addTo(map);
+    } else {
+      if (map.hasLayer(street)) map.removeLayer(street);
+      if (!map.hasLayer(sat)) sat.addTo(map);
     }
-  }, [map, bulanCenter, resolvedMarkers]);
+  }, [mapTypeId]);
 
   const resolveBulanPlace = useCallback(
     async (rawQuery: string): Promise<ResolvedPoint | null> => {
-      if (!placesLib) return null;
       const clean = rawQuery.trim();
       if (!clean) return null;
 
@@ -223,71 +225,41 @@ function TransitRouteMap({
         return pt;
       }
 
-      const queryText = clean.toLowerCase().includes('bulan')
-        ? clean
-        : `${clean}, Bulan, Sorsogon`;
-
-      const res = await placesLib.Place.searchByText({
-        textQuery: queryText,
-        fields: ['displayName', 'formattedAddress', 'location'],
-        locationBias: BULAN_MAP_BOUNDS,
-        language: 'en',
-        region: 'ph',
-        maxResultCount: 1,
-        internalUsageAttributionIds: ['gmp_mcp_codeassist_v1_aistudio'],
-      });
-
-      const found = res.places?.[0];
-      if (!found?.location) return null;
-      const resolved: ResolvedPoint = {
+      return {
         name: clean,
-        address: found.formattedAddress || 'Bulan, Sorsogon',
-        position: { lat: found.location.lat(), lng: found.location.lng() },
+        address: `${clean}, Bulan, Sorsogon`,
+        position: bulanCenter,
       };
-      geocodeCacheRef.current[cacheKey] = resolved;
-      return resolved;
     },
-    [placesLib, resolvedMarkers, locateTextQuery],
+    [resolvedMarkers, locateTextQuery, bulanCenter],
   );
-
-  const clearRouteOverlays = useCallback(() => {
-    if (routePolylinesRef.current.length > 0) {
-      for (const poly of routePolylinesRef.current) {
-        poly.setMap(null);
-      }
-      routePolylinesRef.current = [];
-    }
-    if (fallbackPolylineRef.current) {
-      fallbackPolylineRef.current.setMap(null);
-      fallbackPolylineRef.current = null;
-    }
-  }, []);
 
   const fitTransitBounds = useCallback(
     (p1: ResolvedPoint | null, p2: ResolvedPoint | null) => {
+      const map = mapRef.current;
       if (!map) return;
       if (p1 && p2) {
-        const bounds = new google.maps.LatLngBounds();
-        bounds.extend(p1.position);
-        bounds.extend(p2.position);
-        map.fitBounds(bounds, { top: 56, right: 56, bottom: 56, left: 56 });
+        const bounds = L.latLngBounds(
+          [p1.position.lat, p1.position.lng],
+          [p2.position.lat, p2.position.lng],
+        );
+        map.fitBounds(bounds, { padding: [48, 48], maxZoom: 16 });
       } else if (p1) {
-        map.panTo(p1.position);
-        map.setZoom(15);
+        map.setView([p1.position.lat, p1.position.lng], 15);
       } else if (p2) {
-        map.panTo(p2.position);
-        map.setZoom(15);
+        map.setView([p2.position.lat, p2.position.lng], 15);
       }
     },
-    [map],
+    [],
   );
 
   useEffect(() => {
-    clearRouteOverlays();
+    const group = overlayGroupRef.current;
+    const map = mapRef.current;
+    if (group) group.clearLayers();
     setRouteSummary(null);
-    setActiveInfo(null);
 
-    if (!selectedBooking || !placesLib) {
+    if (!selectedBooking) {
       setPickupPoint(null);
       setDestinationPoint(null);
       return;
@@ -307,66 +279,74 @@ function TransitRouteMap({
         setPickupPoint(pPt);
         setDestinationPoint(dPt);
 
-        if (map && pPt && dPt) {
+        if (group && pPt) {
+          L.marker([pPt.position.lat, pPt.position.lng], {
+            icon: createTransitPinIcon('P', {
+              background: '#800000',
+              borderColor: '#4c0000',
+              glyphColor: '#f3ea7c',
+            }),
+            title: `Pickup Point: ${pPt.name}`,
+          })
+            .bindPopup(
+              `<div class="etoda-map-popup"><div class="etoda-map-popup-tag">Pickup Point</div><div class="etoda-map-popup-title">${escapeHtml(pPt.name)}</div><div class="etoda-map-popup-address">${escapeHtml(pPt.address)}</div></div>`,
+            )
+            .addTo(group);
+        }
+
+        if (group && dPt) {
+          L.marker([dPt.position.lat, dPt.position.lng], {
+            icon: createTransitPinIcon('D', {
+              background: '#a16207',
+              borderColor: '#713f12',
+              glyphColor: '#ffffff',
+            }),
+            title: `Destination: ${dPt.name}`,
+          })
+            .bindPopup(
+              `<div class="etoda-map-popup"><div class="etoda-map-popup-tag etoda-map-popup-tag--gold">Destination</div><div class="etoda-map-popup-title">${escapeHtml(dPt.name)}</div><div class="etoda-map-popup-address">${escapeHtml(dPt.address)}</div></div>`,
+            )
+            .addTo(group);
+        }
+
+        if (map && group && pPt && dPt) {
           fitTransitBounds(pPt, dPt);
 
-          if (routesLib?.Route) {
-            try {
-              const { routes } = await routesLib.Route.computeRoutes({
-                origin: pPt.position,
-                destination: dPt.position,
-                travelMode: google.maps.TravelMode.DRIVING,
-                fields: [
-                  'path',
-                  'distanceMeters',
-                  'durationMillis',
-                  'localizedValues',
-                  'viewport',
-                ],
-                internalUsageAttributionIds: ['gmp_mcp_codeassist_v1_aistudio'],
-              });
-              if (cancelled) return;
+          try {
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${pPt.position.lng},${pPt.position.lat};${dPt.position.lng},${dPt.position.lat}?overview=full&geometries=geojson`;
+            const res = await fetch(osrmUrl);
+            if (res.ok) {
+              const data = (await res.json()) as {
+                routes?: Array<{
+                  distance?: number;
+                  duration?: number;
+                  geometry?: { coordinates?: Array<[number, number]> };
+                }>;
+              };
+              const route = data.routes?.[0];
+              const coords = route?.geometry?.coordinates;
+              if (!cancelled && route && Array.isArray(coords) && coords.length > 1) {
+                const latLngs: L.LatLngExpression[] = coords.map(([lng, lat]) => [lat, lng]);
+                const polyline = L.polyline(latLngs, {
+                  color: '#800000',
+                  weight: 4,
+                  opacity: 0.9,
+                }).addTo(group);
+                map.fitBounds(polyline.getBounds(), { padding: [48, 48], maxZoom: 16 });
 
-              const route = routes?.[0];
-              if (route) {
-                const polylines = route.createPolylines({
-                  polylineOptions: {
-                    strokeColor: '#800000',
-                    strokeWeight: 4,
-                    strokeOpacity: 0.9,
-                  },
-                });
-                for (const poly of polylines) {
-                  poly.setMap(map);
-                }
-                routePolylinesRef.current = polylines;
-
-                if (route.viewport) {
-                  map.fitBounds(route.viewport, {
-                    top: 56,
-                    right: 56,
-                    bottom: 56,
-                    left: 56,
-                  });
-                }
-
-                const distMeters = route.distanceMeters;
-                const durMillis = route.durationMillis;
+                const distMeters = route.distance;
+                const durSec = route.duration;
                 const distLabel =
-                  route.localizedValues?.distance ||
-                  (typeof distMeters === 'number'
+                  typeof distMeters === 'number'
                     ? `${(distMeters / 1000).toFixed(1)} km`
-                    : `${computeStraightLineKm(pPt.position, dPt.position).toFixed(1)} km`);
+                    : `${computeStraightLineKm(pPt.position, dPt.position).toFixed(1)} km`;
                 const durLabel =
-                  route.localizedValues?.duration ||
-                  (typeof durMillis === 'number'
-                    ? `${Math.max(1, Math.round(durMillis / 60_000))} min`
-                    : null);
+                  typeof durSec === 'number'
+                    ? `${Math.max(1, Math.round(durSec / 60))} min`
+                    : null;
                 const paceKmh =
-                  typeof distMeters === 'number' &&
-                  typeof durMillis === 'number' &&
-                  durMillis > 0
-                    ? Math.round((distMeters / 1000) / (durMillis / 3_600_000))
+                  typeof distMeters === 'number' && typeof durSec === 'number' && durSec > 0
+                    ? Math.round((distMeters / 1000) / (durSec / 3600))
                     : null;
 
                 setRouteSummary({
@@ -377,21 +357,24 @@ function TransitRouteMap({
                 });
                 return;
               }
-            } catch (routeErr) {
-              triggerQuotaBannerIfNeeded(routeErr);
-              // Fallback to direct corridor polyline if Routes API is restricted
             }
+          } catch {
+            // Fall back to direct corridor polyline if OSRM is unavailable
           }
 
-          const corridorLine = new google.maps.Polyline({
-            map,
-            path: [pPt.position, dPt.position],
-            geodesic: true,
-            strokeColor: '#800000',
-            strokeOpacity: 0.85,
-            strokeWeight: 3.5,
-          });
-          fallbackPolylineRef.current = corridorLine;
+          if (cancelled) return;
+          L.polyline(
+            [
+              [pPt.position.lat, pPt.position.lng],
+              [dPt.position.lat, dPt.position.lng],
+            ],
+            {
+              color: '#800000',
+              weight: 3.5,
+              opacity: 0.85,
+              dashArray: '6 6',
+            },
+          ).addTo(group);
           const km = computeStraightLineKm(pPt.position, dPt.position);
           setRouteSummary({
             distanceText: `~${km.toFixed(1)} km corridor`,
@@ -402,8 +385,6 @@ function TransitRouteMap({
         } else {
           fitTransitBounds(pPt, dPt);
         }
-      } catch (err) {
-        if (!cancelled) triggerQuotaBannerIfNeeded(err);
       } finally {
         if (!cancelled) setResolvingRoute(false);
       }
@@ -411,63 +392,26 @@ function TransitRouteMap({
 
     return () => {
       cancelled = true;
-      clearRouteOverlays();
     };
-  }, [
-    selectedBooking,
-    placesLib,
-    routesLib,
-    map,
-    resolveBulanPlace,
-    clearRouteOverlays,
-    fitTransitBounds,
-  ]);
-
-  const apiFailed =
-    loadingStatus === APILoadingStatus.FAILED ||
-    loadingStatus === APILoadingStatus.AUTH_FAILURE;
-
-  if (resolvingKey) {
-    return (
-      <div className="bg-white border border-zinc-200 rounded-xl h-[280px] sm:h-[380px] lg:h-[460px] flex items-center justify-center">
-        <span className="text-xs font-medium text-zinc-500">
-          Loading Bulan transit map...
-        </span>
-      </div>
-    );
-  }
-
-  if (!apiKey) {
-    return (
-      <div className="bg-white border border-zinc-200 rounded-xl h-[280px] sm:h-[380px] lg:h-[460px] p-6 flex flex-col items-center justify-center text-center">
-        <MapPin className="w-6 h-6 text-zinc-400 mb-2" aria-hidden="true" />
-        <div className="text-sm font-semibold text-zinc-900">
-          Google Maps API Key Required
-        </div>
-        <p className="text-xs text-zinc-500 mt-1 max-w-sm">
-          Enable Google Maps to preview live pickup-to-destination transit corridors in Bulan.
-        </p>
-      </div>
-    );
-  }
+  }, [selectedBooking, resolveBulanPlace, fitTransitBounds]);
 
   return (
-    <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden flex flex-col">
-      <div className="px-4 sm:px-5 py-4 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden flex flex-col">
+      <div className="px-4 sm:px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Route className="w-4 h-4 text-ssu-maroon-700 shrink-0" aria-hidden="true" />
-            <h3 className="text-sm font-semibold text-zinc-900 truncate">
+            <Route className="w-4 h-4 text-ssu-maroon-700 dark:text-rose-400 shrink-0" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
               {selectedBooking
                 ? `Transit Corridor · ${selectedBooking.referenceCode}`
                 : 'Bulan Live Transit Corridor Map'}
             </h3>
           </div>
           {selectedBooking ? (
-            <p className="text-xs text-zinc-500 mt-0.5 truncate">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
               {selectedBooking.pickupPoint} → {selectedBooking.destination}
               {routeSummary && (
-                <span className="font-mono text-ssu-maroon-700 font-medium ml-2 tabular-nums">
+                <span className="font-mono text-ssu-maroon-700 dark:text-rose-300 font-medium ml-2 tabular-nums">
                   ({routeSummary.distanceText}
                   {routeSummary.durationText ? ` · ${routeSummary.durationText}` : ''}
                   {routeSummary.speedText ? ` · ${routeSummary.speedText}` : ''})
@@ -475,7 +419,7 @@ function TransitRouteMap({
               )}
             </p>
           ) : (
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Select an active trip to view pickup and destination markers across Bulan.
             </p>
           )}
@@ -487,82 +431,38 @@ function TransitRouteMap({
             onClick={() =>
               setMapTypeId((prev) => (prev === 'roadmap' ? 'hybrid' : 'roadmap'))
             }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700 rounded-lg transition-colors whitespace-nowrap"
           >
-            <Layers className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+            <Layers className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
             <span>{mapTypeId === 'roadmap' ? 'Satellite' : 'Street Map'}</span>
           </button>
           <button
             type="button"
             onClick={() => fitTransitBounds(pickupPoint, destinationPoint)}
             disabled={!pickupPoint && !destinationPoint}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg transition-colors whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-700 rounded-lg transition-colors whitespace-nowrap disabled:opacity-50"
           >
-            <Compass className="w-3.5 h-3.5 text-ssu-maroon-700" aria-hidden="true" />
+            <Compass className="w-3.5 h-3.5 text-ssu-maroon-700 dark:text-rose-400" aria-hidden="true" />
             <span>Center Route</span>
           </button>
         </div>
       </div>
 
-      {apiFailed && (
-        <div className="px-5 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-900">
-          Google Maps failed to initialize. Verify that your Maps API key and quota are active.
-        </div>
-      )}
-
-      <div className="relative w-full h-[280px] sm:h-[380px] lg:h-[440px] bg-zinc-100">
-        <GoogleMap
-          id={mapInstanceId}
-          mapId="DEMO_MAP_ID"
-          defaultCenter={{ lat: 12.6687, lng: 123.8758 }}
-          defaultZoom={14}
-          mapTypeId={mapTypeId}
-          gestureHandling="cooperative"
-          streetViewControl={false}
-          mapTypeControl={false}
-          internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-          className="w-full h-full"
-        >
-          {pickupPoint && (
-            <TransitPointMarker
-              point={pickupPoint}
-              roleLabel="Pickup Point"
-              glyphText="P"
-              colors={{
-                background: '#800000',
-                borderColor: '#4c0000',
-                glyphColor: '#f3ea7c',
-              }}
-              isSelected={activeInfo === 'pickup'}
-              onSelect={() => setActiveInfo('pickup')}
-              onClose={() => setActiveInfo(null)}
-            />
-          )}
-          {destinationPoint && (
-            <TransitPointMarker
-              point={destinationPoint}
-              roleLabel="Destination"
-              glyphText="D"
-              colors={{
-                background: '#a16207',
-                borderColor: '#713f12',
-                glyphColor: '#ffffff',
-              }}
-              isSelected={activeInfo === 'destination'}
-              onSelect={() => setActiveInfo('destination')}
-              onClose={() => setActiveInfo(null)}
-            />
-          )}
-        </GoogleMap>
+      <div
+        className={`relative w-full h-[280px] sm:h-[380px] lg:h-[440px] bg-zinc-100 dark:bg-zinc-950 ${
+          mapTypeId === 'roadmap' ? 'etoda-map-street' : ''
+        }`}
+      >
+        <div ref={mapContainerRef} className="w-full h-full" />
 
         {resolvingRoute && (
-          <div className="absolute top-3 left-3 z-10 bg-white/95 border border-zinc-200 rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm">
+          <div className="absolute top-3 left-12 z-[500] bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 shadow-sm">
             Mapping transit corridor...
           </div>
         )}
       </div>
 
-      <div className="px-4 sm:px-5 py-3 bg-zinc-50 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600">
+      <div className="px-4 sm:px-5 py-3 bg-zinc-50 dark:bg-zinc-800/70 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600 dark:text-zinc-400">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-ssu-maroon-700 inline-block" />
@@ -574,10 +474,10 @@ function TransitRouteMap({
           </span>
         </div>
         {selectedBooking?.driverName && (
-          <div className="flex flex-wrap items-center gap-3 text-zinc-700 font-medium">
+          <div className="flex flex-wrap items-center gap-3 text-zinc-700 dark:text-zinc-200 font-medium">
             {selectedBooking.trip?.actualSpeedKmh !== null &&
               selectedBooking.trip?.actualSpeedKmh !== undefined && (
-                <span className="inline-flex items-center gap-1 font-mono text-teal-700 font-semibold tabular-nums">
+                <span className="inline-flex items-center gap-1 font-mono text-teal-700 dark:text-teal-300 font-semibold tabular-nums">
                   <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
                     Actual Speed: {selectedBooking.trip.actualSpeedKmh} km/h
@@ -589,7 +489,7 @@ function TransitRouteMap({
                 </span>
               )}
             <div className="flex items-center gap-1.5">
-              <TricycleIcon className="w-3.5 h-3.5 text-ssu-maroon-700" aria-hidden="true" />
+              <TricycleIcon className="w-3.5 h-3.5 text-ssu-maroon-700 dark:text-rose-400" aria-hidden="true" />
               <span>
                 {selectedBooking.driverName} ({selectedBooking.driverLicenseNumber})
               </span>
@@ -655,26 +555,26 @@ export function DispatcherTransitView({
 
   return (
     <div className="space-y-6">
-      <section className="bg-white border border-zinc-200 rounded-xl px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-zinc-900 flex items-center gap-2">
-            <Navigation className="w-4 h-4 text-ssu-maroon-700" aria-hidden="true" />
+          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+            <Navigation className="w-4 h-4 text-ssu-maroon-700 dark:text-rose-400" aria-hidden="true" />
             <span>Live Transit Monitor</span>
           </h2>
-          <p className="text-xs text-zinc-500 mt-0.5">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
             View tricycles currently in transit, assigned pickup schedules, and route
             corridors across Bulan.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-zinc-100 rounded-lg self-start sm:self-auto max-w-full overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 bg-zinc-100 dark:bg-zinc-800 rounded-lg self-start sm:self-auto max-w-full overflow-x-auto">
           <button
             type="button"
             onClick={() => setFilter('ALL')}
             className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap tabular-nums ${
               filter === 'ALL'
-                ? 'bg-white text-zinc-900 shadow-sm'
-                : 'text-zinc-600 hover:text-zinc-900'
+                ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100'
             }`}
           >
             All Active ({activeBookings.length})
@@ -684,8 +584,8 @@ export function DispatcherTransitView({
             onClick={() => setFilter('IN_PROGRESS')}
             className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap tabular-nums ${
               filter === 'IN_PROGRESS'
-                ? 'bg-white text-zinc-900 shadow-sm'
-                : 'text-zinc-600 hover:text-zinc-900'
+                ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100'
             }`}
           >
             In Transit ({inProgressCount})
@@ -695,8 +595,8 @@ export function DispatcherTransitView({
             onClick={() => setFilter('ASSIGNED')}
             className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap tabular-nums ${
               filter === 'ASSIGNED'
-                ? 'bg-white text-zinc-900 shadow-sm'
-                : 'text-zinc-600 hover:text-zinc-900'
+                ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100'
             }`}
           >
             Assigned ({assignedCount})
@@ -705,15 +605,15 @@ export function DispatcherTransitView({
       </section>
 
       {filteredBookings.length === 0 ? (
-        <div className="bg-white border border-zinc-200 rounded-xl px-6 py-14 text-center">
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-6 py-14 text-center">
           <TricycleIcon
-            className="w-7 h-7 text-zinc-400 mx-auto mb-2.5"
+            className="w-7 h-7 text-zinc-400 dark:text-zinc-500 mx-auto mb-2.5"
             aria-hidden="true"
           />
-          <p className="text-sm font-medium text-zinc-900">
+          <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
             No active trips in transit
           </p>
-          <p className="text-xs text-zinc-500 mt-1">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
             When a driver is assigned or starts a trip, their live transit status and
             route corridor will appear here.
           </p>
@@ -740,28 +640,28 @@ export function DispatcherTransitView({
                       setSelectedId(booking.id);
                     }
                   }}
-                  className={`w-full text-left bg-white rounded-xl p-4 sm:p-5 border transition-colors cursor-pointer ${
+                  className={`w-full text-left bg-white dark:bg-zinc-900 rounded-xl p-4 sm:p-5 border transition-colors cursor-pointer ${
                     isSelected
-                      ? 'border-ssu-maroon-700 ring-1 ring-ssu-maroon-700'
-                      : 'border-zinc-200 hover:border-zinc-300'
+                      ? 'border-ssu-maroon-700 dark:border-rose-500 ring-1 ring-ssu-maroon-700 dark:ring-rose-500'
+                      : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3 pb-3 border-b border-zinc-100">
+                  <div className="flex items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-xs font-bold text-zinc-900 tabular-nums">
+                      <span className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
                         {booking.referenceCode}
                       </span>
                       <BookingStatusText status={booking.status} />
                     </div>
                     <div className="flex items-center gap-2.5 flex-wrap">
                       {booking.status === 'ASSIGNED' && booking.trip?.driverArrivedAt && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 tabular-nums">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 tabular-nums">
                           <MapPin className="w-3 h-3" aria-hidden="true" />
                           <span>Driver at pickup</span>
                         </span>
                       )}
                       {booking.status === 'IN_PROGRESS' && booking.trip?.dropoffIssueNote && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 tabular-nums">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
                           <MapPin className="w-3 h-3" aria-hidden="true" />
                           <span>Drop-off issue reported</span>
                         </span>
@@ -769,14 +669,14 @@ export function DispatcherTransitView({
                       {booking.status === 'IN_PROGRESS' &&
                         !booking.trip?.dropoffIssueNote &&
                         booking.trip?.driverDroppedOffAt && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 tabular-nums">
                             <MapPin className="w-3 h-3" aria-hidden="true" />
                             <span>Dropped off · awaiting commuter</span>
                           </span>
                         )}
                       {booking.trip?.actualSpeedKmh !== null &&
                         booking.trip?.actualSpeedKmh !== undefined && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-teal-700 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-teal-700 dark:text-teal-300 tabular-nums">
                             <Gauge className="w-3 h-3" aria-hidden="true" />
                             <span>
                               {booking.trip.actualSpeedKmh} km/h
@@ -798,7 +698,7 @@ export function DispatcherTransitView({
                           },
                         );
                         return (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300 tabular-nums">
                             <Clock className="w-3 h-3" aria-hidden="true" />
                             <span>
                               {booking.status === 'IN_PROGRESS'
@@ -809,7 +709,7 @@ export function DispatcherTransitView({
                         );
                       })()}
                       {elapsed && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-600 tabular-nums">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 tabular-nums">
                           <span>{elapsed}</span>
                         </span>
                       )}
@@ -818,50 +718,50 @@ export function DispatcherTransitView({
 
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
-                      <div className="text-zinc-500">Pickup Point</div>
-                      <div className="font-semibold text-zinc-900 mt-0.5">
+                      <div className="text-zinc-500 dark:text-zinc-400">Pickup Point</div>
+                      <div className="font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
                         {booking.pickupPoint}
                       </div>
                     </div>
                     <div>
-                      <div className="text-zinc-500">Destination</div>
-                      <div className="font-semibold text-zinc-900 mt-0.5">
+                      <div className="text-zinc-500 dark:text-zinc-400">Destination</div>
+                      <div className="font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
                         {booking.destination}
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
-                      <div className="text-zinc-500 flex items-center gap-1">
-                        <TricycleIcon className="w-3.5 h-3.5 text-ssu-maroon-700" aria-hidden="true" />
+                      <div className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
+                        <TricycleIcon className="w-3.5 h-3.5 text-ssu-maroon-700 dark:text-rose-400" aria-hidden="true" />
                         <span>Driver</span>
                       </div>
-                      <div className="font-medium text-zinc-900 mt-0.5 truncate">
+                      <div className="font-medium text-zinc-900 dark:text-zinc-100 mt-0.5 truncate">
                         {booking.driverName || 'Assigned Driver'}
                       </div>
-                      <div className="font-mono text-[11px] text-zinc-500">
+                      <div className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                         {booking.driverLicenseNumber}
                       </div>
                     </div>
 
                     <div>
-                      <div className="text-zinc-500 flex items-center gap-1">
+                      <div className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
                         <User className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Passenger</span>
                       </div>
-                      <div className="font-medium text-zinc-900 mt-0.5 truncate">
+                      <div className="font-medium text-zinc-900 dark:text-zinc-100 mt-0.5 truncate">
                         {booking.studentName}
                       </div>
-                      <div className="font-mono text-[11px] text-zinc-500 flex items-center gap-1 tabular-nums">
+                      <div className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1 tabular-nums">
                         <Phone className="w-3 h-3" aria-hidden="true" />
                         <span>{booking.contactNumber}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-zinc-500 tabular-nums">
+                  <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">
                       {booking.status === 'IN_PROGRESS' && booking.trip?.startedAt
                         ? `Started ${formatDateTime(booking.trip.startedAt)}`
                         : `Pickup ${formatDateTime(booking.scheduledAt)}`}
@@ -874,7 +774,7 @@ export function DispatcherTransitView({
                       <button
                         type="button"
                         onClick={() => onInspect(booking)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-md transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md transition-colors"
                       >
                         <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>View</span>
@@ -896,7 +796,7 @@ export function DispatcherTransitView({
                         <button
                           type="button"
                           onClick={() => onCancelAssignment(booking)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 border border-zinc-200 rounded-md transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md transition-colors"
                         >
                           <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Cancel</span>

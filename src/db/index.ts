@@ -18,14 +18,24 @@ export function hasDatabaseConfig(): boolean {
 }
 
 function buildPoolConfig(): PoolConfig {
+  const sharedPoolOptions: Pick<
+    PoolConfig,
+    'max' | 'idleTimeoutMillis' | 'connectionTimeoutMillis' | 'keepAlive' | 'keepAliveInitialDelayMillis'
+  > = {
+    max: 10,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 15000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+  };
+
   if (process.env.SQL_HOST) {
     return {
       host: process.env.SQL_HOST,
       user: process.env.SQL_USER,
       password: process.env.SQL_PASSWORD,
       database: process.env.SQL_DB_NAME,
-      max: 10,
-      connectionTimeoutMillis: 15000,
+      ...sharedPoolOptions,
     };
   }
 
@@ -47,8 +57,7 @@ function buildPoolConfig(): PoolConfig {
       password: decodeURIComponent(parsed.password),
       database: parsed.pathname.replace(/^\//, '') || 'postgres',
       ssl: isLocalHost ? false : { rejectUnauthorized: false },
-      max: 10,
-      connectionTimeoutMillis: 15000,
+      ...sharedPoolOptions,
     };
   }
 
@@ -59,9 +68,23 @@ function buildPoolConfig(): PoolConfig {
     password: process.env.PGPASSWORD,
     database: process.env.PGDATABASE,
     ssl: process.env.PGSSLMODE === 'disable' ? false : undefined,
-    max: 10,
-    connectionTimeoutMillis: 15000,
+    ...sharedPoolOptions,
   };
+}
+
+function isExpectedIdleDisconnect(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const errObj = err as { code?: unknown; message?: unknown };
+  const code = typeof errObj.code === 'string' ? errObj.code : '';
+  const message = typeof errObj.message === 'string' ? errObj.message : '';
+  if (['ECONNRESET', 'EPIPE', 'ETIMEDOUT', '57P01', '57P02', '57P03'].includes(code)) {
+    return true;
+  }
+  return (
+    message.includes('Connection terminated') ||
+    message.includes('terminating connection due to administrator command') ||
+    message.includes('Client has encountered a connection error')
+  );
 }
 
 export const createPool = () => {
@@ -69,7 +92,14 @@ export const createPool = () => {
     global._postgresPool = new Pool(buildPoolConfig());
 
     global._postgresPool.on('error', (err) => {
-      console.error('Unexpected error on idle SQL pool client:', err);
+      if (isExpectedIdleDisconnect(err)) {
+        console.warn(
+          '[db] Idle SQL pool connection was closed remotely; pool will reconnect lazily on next query.',
+        );
+        return;
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('SQL pool client error:', message);
     });
   }
   return global._postgresPool;

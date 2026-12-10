@@ -5,7 +5,10 @@ import {
   dispatcherProfiles,
   driverReviews,
   drivers,
+  emailOtpChallenges,
   notifications,
+  phoneOtpChallenges,
+  sosAlerts,
   studentProfiles,
   trips,
   users,
@@ -23,7 +26,12 @@ import type {
   DispatcherProfile,
   Driver,
   DriverReview,
+  EmailOtpChallenge,
   InAppNotification,
+  PhoneOtpChallenge,
+  SosAlert,
+  SosAlertStatus,
+  SosEmergencyType,
   StudentProfile,
   Trip,
   User,
@@ -42,7 +50,8 @@ function getPgErrorCode(error: unknown): string | undefined {
 }
 
 function dbError(action: string, error: unknown): Error {
-  console.error(`Database query failed (${action}):`, error);
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  console.error(`Database query failed (${action}):`, errorMessage);
   if (
     error instanceof Error &&
     typeof (error as Error & { status?: unknown }).status === 'number'
@@ -63,13 +72,18 @@ function dbError(action: string, error: unknown): Error {
     code === 'ENOTFOUND' ||
     code === 'ETIMEDOUT' ||
     code === 'ECONNRESET' ||
+    code === 'EPIPE' ||
+    code === '57P01' ||
+    code === '57P02' ||
+    code === '57P03' ||
     code === '28P01' ||
     code === '3D000' ||
-    code === 'SELF_SIGNED_CERT_IN_CHAIN'
+    code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+    errorMessage.includes('Connection terminated')
   ) {
     return Object.assign(
       new Error(
-        'Unable to connect to PostgreSQL. Verify your DATABASE_URL credentials and SSL/network settings.',
+        'Unable to connect to PostgreSQL right now. Please try again in a moment.',
       ),
       { status: 503, cause: error },
     );
@@ -86,7 +100,38 @@ async function ensureExternalTablesExist(): Promise<void> {
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL,
+      contact_number TEXT,
+      phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      email_verified BOOLEAN NOT NULL DEFAULT FALSE,
       profile_picture_url TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS contact_number TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+
+    CREATE TABLE IF NOT EXISTS email_otp_challenges (
+      id SERIAL PRIMARY KEY,
+      challenge_id TEXT NOT NULL UNIQUE,
+      email TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS phone_otp_challenges (
+      id SERIAL PRIMARY KEY,
+      challenge_id TEXT NOT NULL UNIQUE,
+      contact_number TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT,
       created_at TEXT NOT NULL
     );
 
@@ -167,6 +212,24 @@ async function ensureExternalTablesExist(): Promise<void> {
       comment TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS sos_alerts (
+      id SERIAL PRIMARY KEY,
+      sender_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      sender_role TEXT NOT NULL,
+      booking_id INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+      emergency_type TEXT NOT NULL,
+      location_label TEXT NOT NULL,
+      latitude TEXT,
+      longitude TEXT,
+      details TEXT,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      acknowledged_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      acknowledged_at TEXT,
+      resolved_at TEXT,
+      resolution_note TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
 }
 
@@ -177,7 +240,42 @@ function mapUser(row: typeof users.$inferSelect): User {
     email: row.email,
     passwordHash: row.passwordHash,
     role: row.role as UserRole,
+    contactNumber: row.contactNumber ?? null,
+    phoneVerified: Boolean(row.phoneVerified),
+    emailVerified: Boolean(row.emailVerified),
     profilePictureUrl: row.profilePictureUrl ?? null,
+    createdAt: row.createdAt,
+  };
+}
+
+function mapEmailOtpChallenge(
+  row: typeof emailOtpChallenges.$inferSelect,
+): EmailOtpChallenge {
+  return {
+    id: row.id,
+    challengeId: row.challengeId,
+    email: row.email,
+    otpHash: row.otpHash,
+    salt: row.salt,
+    attempts: row.attempts,
+    expiresAt: row.expiresAt,
+    consumedAt: row.consumedAt ?? null,
+    createdAt: row.createdAt,
+  };
+}
+
+function mapPhoneOtpChallenge(
+  row: typeof phoneOtpChallenges.$inferSelect,
+): PhoneOtpChallenge {
+  return {
+    id: row.id,
+    challengeId: row.challengeId,
+    contactNumber: row.contactNumber,
+    otpHash: row.otpHash,
+    salt: row.salt,
+    attempts: row.attempts,
+    expiresAt: row.expiresAt,
+    consumedAt: row.consumedAt ?? null,
     createdAt: row.createdAt,
   };
 }
@@ -278,9 +376,64 @@ function mapDriverReview(row: typeof driverReviews.$inferSelect): DriverReview {
   };
 }
 
+function mapSosAlert(row: typeof sosAlerts.$inferSelect): SosAlert {
+  return {
+    id: row.id,
+    senderUserId: row.senderUserId,
+    senderRole: row.senderRole as UserRole,
+    bookingId: row.bookingId ?? null,
+    emergencyType: row.emergencyType as SosEmergencyType,
+    locationLabel: row.locationLabel,
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
+    details: row.details ?? null,
+    status: row.status as SosAlertStatus,
+    acknowledgedByUserId: row.acknowledgedByUserId ?? null,
+    acknowledgedAt: row.acknowledgedAt ?? null,
+    resolvedAt: row.resolvedAt ?? null,
+    resolutionNote: row.resolutionNote ?? null,
+    createdAt: row.createdAt,
+  };
+}
+
 class PostgresPersistence {
   private seeded = false;
   private seedingPromise: Promise<void> | null = null;
+  private sosTableEnsured = false;
+
+  private async ensureSosTable(): Promise<void> {
+    await this.ensureSeeded();
+    if (this.sosTableEnsured) return;
+    try {
+      await db.select({ id: sosAlerts.id }).from(sosAlerts).limit(1);
+      this.sosTableEnsured = true;
+    } catch (err) {
+      if (getPgErrorCode(err) === '42P01') {
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS sos_alerts (
+            id SERIAL PRIMARY KEY,
+            sender_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            sender_role TEXT NOT NULL,
+            booking_id INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+            emergency_type TEXT NOT NULL,
+            location_label TEXT NOT NULL,
+            latitude TEXT,
+            longitude TEXT,
+            details TEXT,
+            status TEXT NOT NULL DEFAULT 'ACTIVE',
+            acknowledged_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            acknowledged_at TEXT,
+            resolved_at TEXT,
+            resolution_note TEXT,
+            created_at TEXT NOT NULL
+          );
+        `);
+        this.sosTableEnsured = true;
+        return;
+      }
+      throw err;
+    }
+  }
 
   async ensureSeeded(): Promise<void> {
     if (this.seeded) return;
@@ -606,6 +759,38 @@ class PostgresPersistence {
     }
   }
 
+  async findUserByUid(uid: string): Promise<User | undefined> {
+    await this.ensureSeeded();
+    const trimmed = uid.trim();
+    if (!trimmed) return undefined;
+    try {
+      const rows = await db
+        .select()
+        .from(users)
+        .where(eq(users.uid, trimmed))
+        .limit(1);
+      return rows[0] ? mapUser(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('findUserByUid', error);
+    }
+  }
+
+  async findUserByContactNumber(contactNumber: string): Promise<User | undefined> {
+    await this.ensureSeeded();
+    const trimmed = contactNumber.trim();
+    if (!trimmed) return undefined;
+    try {
+      const rows = await db
+        .select()
+        .from(users)
+        .where(eq(users.contactNumber, trimmed))
+        .limit(1);
+      return rows[0] ? mapUser(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('findUserByContactNumber', error);
+    }
+  }
+
   async listUsers(): Promise<User[]> {
     await this.ensureSeeded();
     try {
@@ -628,6 +813,9 @@ class PostgresPersistence {
           email: input.email.trim().toLowerCase(),
           passwordHash: input.passwordHash,
           role: input.role,
+          contactNumber: input.contactNumber ?? null,
+          phoneVerified: Boolean(input.phoneVerified),
+          emailVerified: Boolean(input.emailVerified),
           createdAt: input.createdAt,
         })
         .returning();
@@ -639,13 +827,28 @@ class PostgresPersistence {
 
   async updateUser(
     id: number,
-    patch: Partial<Pick<User, 'fullName' | 'role' | 'passwordHash' | 'profilePictureUrl'>>,
+    patch: Partial<
+      Pick<
+        User,
+        | 'fullName'
+        | 'role'
+        | 'passwordHash'
+        | 'contactNumber'
+        | 'phoneVerified'
+        | 'emailVerified'
+        | 'profilePictureUrl'
+      > & { uid?: string }
+    >,
   ): Promise<User | undefined> {
     await this.ensureSeeded();
     const updates: Partial<typeof users.$inferInsert> = {};
+    if (patch.uid !== undefined) updates.uid = patch.uid;
     if (patch.fullName !== undefined) updates.fullName = patch.fullName;
     if (patch.role !== undefined) updates.role = patch.role;
     if (patch.passwordHash !== undefined) updates.passwordHash = patch.passwordHash;
+    if (patch.contactNumber !== undefined) updates.contactNumber = patch.contactNumber;
+    if (patch.phoneVerified !== undefined) updates.phoneVerified = patch.phoneVerified;
+    if (patch.emailVerified !== undefined) updates.emailVerified = patch.emailVerified;
     if (patch.profilePictureUrl !== undefined) {
       updates.profilePictureUrl = patch.profilePictureUrl;
     }
@@ -660,6 +863,181 @@ class PostgresPersistence {
       return rows[0] ? mapUser(rows[0]) : undefined;
     } catch (error) {
       throw dbError('updateUser', error);
+    }
+  }
+
+  // EmailOtpChallengeRepository
+  async createEmailOtpChallenge(
+    input: Omit<EmailOtpChallenge, 'id'>,
+  ): Promise<EmailOtpChallenge> {
+    await this.ensureSeeded();
+    try {
+      const rows = await db
+        .insert(emailOtpChallenges)
+        .values({
+          challengeId: input.challengeId,
+          email: input.email,
+          otpHash: input.otpHash,
+          salt: input.salt,
+          attempts: input.attempts,
+          expiresAt: input.expiresAt,
+          consumedAt: input.consumedAt,
+          createdAt: input.createdAt,
+        })
+        .returning();
+      return mapEmailOtpChallenge(rows[0]);
+    } catch (error) {
+      throw dbError('createEmailOtpChallenge', error);
+    }
+  }
+
+  async findEmailOtpChallengeByChallengeId(
+    challengeId: string,
+  ): Promise<EmailOtpChallenge | undefined> {
+    await this.ensureSeeded();
+    try {
+      const rows = await db
+        .select()
+        .from(emailOtpChallenges)
+        .where(eq(emailOtpChallenges.challengeId, challengeId))
+        .limit(1);
+      return rows[0] ? mapEmailOtpChallenge(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('findEmailOtpChallengeByChallengeId', error);
+    }
+  }
+
+  async findLatestEmailOtpChallengeByEmail(
+    email: string,
+  ): Promise<EmailOtpChallenge | undefined> {
+    await this.ensureSeeded();
+    try {
+      const rows = await db
+        .select()
+        .from(emailOtpChallenges)
+        .where(eq(emailOtpChallenges.email, email.trim().toLowerCase()))
+        .orderBy(desc(emailOtpChallenges.createdAt), desc(emailOtpChallenges.id))
+        .limit(1);
+      return rows[0] ? mapEmailOtpChallenge(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('findLatestEmailOtpChallengeByEmail', error);
+    }
+  }
+
+  async incrementEmailOtpAttempts(challengeId: string, nextAttempts: number): Promise<void> {
+    await this.ensureSeeded();
+    try {
+      await db
+        .update(emailOtpChallenges)
+        .set({ attempts: nextAttempts })
+        .where(eq(emailOtpChallenges.challengeId, challengeId));
+    } catch (error) {
+      throw dbError('incrementEmailOtpAttempts', error);
+    }
+  }
+
+  async consumeEmailOtpChallenge(challengeId: string, consumedAt: string): Promise<void> {
+    await this.ensureSeeded();
+    try {
+      await db
+        .update(emailOtpChallenges)
+        .set({ consumedAt })
+        .where(eq(emailOtpChallenges.challengeId, challengeId));
+    } catch (error) {
+      throw dbError('consumeEmailOtpChallenge', error);
+    }
+  }
+
+  async deleteEmailOtpChallenge(challengeId: string): Promise<void> {
+    await this.ensureSeeded();
+    try {
+      await db
+        .delete(emailOtpChallenges)
+        .where(eq(emailOtpChallenges.challengeId, challengeId));
+    } catch (error) {
+      throw dbError('deleteEmailOtpChallenge', error);
+    }
+  }
+
+  // PhoneOtpChallengeRepository
+  async createPhoneOtpChallenge(
+    input: Omit<PhoneOtpChallenge, 'id'>,
+  ): Promise<PhoneOtpChallenge> {
+    await this.ensureSeeded();
+    try {
+      const rows = await db
+        .insert(phoneOtpChallenges)
+        .values({
+          challengeId: input.challengeId,
+          contactNumber: input.contactNumber,
+          otpHash: input.otpHash,
+          salt: input.salt,
+          attempts: input.attempts,
+          expiresAt: input.expiresAt,
+          consumedAt: input.consumedAt,
+          createdAt: input.createdAt,
+        })
+        .returning();
+      return mapPhoneOtpChallenge(rows[0]);
+    } catch (error) {
+      throw dbError('createPhoneOtpChallenge', error);
+    }
+  }
+
+  async findPhoneOtpChallengeByChallengeId(
+    challengeId: string,
+  ): Promise<PhoneOtpChallenge | undefined> {
+    await this.ensureSeeded();
+    try {
+      const rows = await db
+        .select()
+        .from(phoneOtpChallenges)
+        .where(eq(phoneOtpChallenges.challengeId, challengeId))
+        .limit(1);
+      return rows[0] ? mapPhoneOtpChallenge(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('findPhoneOtpChallengeByChallengeId', error);
+    }
+  }
+
+  async findLatestPhoneOtpChallengeByNumber(
+    contactNumber: string,
+  ): Promise<PhoneOtpChallenge | undefined> {
+    await this.ensureSeeded();
+    try {
+      const rows = await db
+        .select()
+        .from(phoneOtpChallenges)
+        .where(eq(phoneOtpChallenges.contactNumber, contactNumber))
+        .orderBy(desc(phoneOtpChallenges.createdAt), desc(phoneOtpChallenges.id))
+        .limit(1);
+      return rows[0] ? mapPhoneOtpChallenge(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('findLatestPhoneOtpChallengeByNumber', error);
+    }
+  }
+
+  async incrementPhoneOtpAttempts(challengeId: string, nextAttempts: number): Promise<void> {
+    await this.ensureSeeded();
+    try {
+      await db
+        .update(phoneOtpChallenges)
+        .set({ attempts: nextAttempts })
+        .where(eq(phoneOtpChallenges.challengeId, challengeId));
+    } catch (error) {
+      throw dbError('incrementPhoneOtpAttempts', error);
+    }
+  }
+
+  async consumePhoneOtpChallenge(challengeId: string, consumedAt: string): Promise<void> {
+    await this.ensureSeeded();
+    try {
+      await db
+        .update(phoneOtpChallenges)
+        .set({ consumedAt })
+        .where(eq(phoneOtpChallenges.challengeId, challengeId));
+    } catch (error) {
+      throw dbError('consumePhoneOtpChallenge', error);
     }
   }
 
@@ -1218,6 +1596,80 @@ class PostgresPersistence {
       return rows.length > 0;
     } catch (error) {
       throw dbError('deleteDriverReview', error);
+    }
+  }
+
+  // SosAlertRepository
+  async createSosAlert(input: Omit<SosAlert, 'id'>): Promise<SosAlert> {
+    await this.ensureSosTable();
+    try {
+      const rows = await db.insert(sosAlerts).values(input).returning();
+      return mapSosAlert(rows[0]);
+    } catch (error) {
+      throw dbError('createSosAlert', error);
+    }
+  }
+
+  async listSosAlerts(): Promise<SosAlert[]> {
+    await this.ensureSosTable();
+    try {
+      const rows = await db
+        .select()
+        .from(sosAlerts)
+        .orderBy(desc(sosAlerts.createdAt), desc(sosAlerts.id));
+      return rows.map(mapSosAlert);
+    } catch (error) {
+      throw dbError('listSosAlerts', error);
+    }
+  }
+
+  async listSosAlertsBySenderUserId(senderUserId: number): Promise<SosAlert[]> {
+    await this.ensureSosTable();
+    try {
+      const rows = await db
+        .select()
+        .from(sosAlerts)
+        .where(eq(sosAlerts.senderUserId, senderUserId))
+        .orderBy(desc(sosAlerts.createdAt), desc(sosAlerts.id));
+      return rows.map(mapSosAlert);
+    } catch (error) {
+      throw dbError('listSosAlertsBySenderUserId', error);
+    }
+  }
+
+  async findSosAlertById(id: number): Promise<SosAlert | undefined> {
+    await this.ensureSosTable();
+    try {
+      const rows = await db
+        .select()
+        .from(sosAlerts)
+        .where(eq(sosAlerts.id, id))
+        .limit(1);
+      return rows[0] ? mapSosAlert(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('findSosAlertById', error);
+    }
+  }
+
+  async updateSosAlert(
+    id: number,
+    patch: Partial<
+      Pick<
+        SosAlert,
+        'status' | 'acknowledgedByUserId' | 'acknowledgedAt' | 'resolvedAt' | 'resolutionNote'
+      >
+    >,
+  ): Promise<SosAlert | undefined> {
+    await this.ensureSosTable();
+    try {
+      const rows = await db
+        .update(sosAlerts)
+        .set(patch)
+        .where(eq(sosAlerts.id, id))
+        .returning();
+      return rows[0] ? mapSosAlert(rows[0]) : undefined;
+    } catch (error) {
+      throw dbError('updateSosAlert', error);
     }
   }
 }

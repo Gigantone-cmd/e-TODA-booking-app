@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BarChart3,
+  Calculator,
   CalendarPlus,
   ClipboardList,
   History,
@@ -9,7 +11,6 @@ import {
   Star,
   UserCircle,
   Users,
-  X,
 } from 'lucide-react';
 import { api } from './api/client';
 import { LandingAuthView } from './components/auth/LandingAuthView';
@@ -27,6 +28,7 @@ import type {
   DriverQueueItem,
   EnrichedBooking,
   InAppNotification,
+  SosAlertView,
   UserRecordView,
 } from './types/etoda';
 
@@ -38,26 +40,18 @@ export default function App() {
   const [drivers, setDrivers] = useState<DriverQueueItem[]>([]);
   const [users, setUsers] = useState<UserRecordView[]>([]);
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
+  const [sosAlerts, setSosAlerts] = useState<SosAlertView[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [mapsIssue, setMapsIssue] = useState<'quota' | 'referrer' | 'auth' | null>(null);
-
-  useEffect(() => {
-    const onQuotaExceeded = (event: Event) => {
-      const detail = (event as CustomEvent<{ reason?: 'quota' | 'referrer' | 'auth' }>).detail;
-      setMapsIssue(detail?.reason || 'quota');
-    };
-    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
-  }, []);
 
   const loadWorkspaceData = useCallback(async (currentSession: AuthSession) => {
     setRefreshing(true);
     try {
-      const [meRes, bookingsRes, notificationsRes] = await Promise.all([
+      const [meRes, bookingsRes, notificationsRes, sosAlertsRes] = await Promise.all([
         api.me(),
         api.listBookings(),
         api.listNotifications(),
+        api.listSosAlerts().catch(() => [] as SosAlertView[]),
       ]);
       setSession((prev) => ({
         ...prev,
@@ -65,6 +59,7 @@ export default function App() {
       }));
       setBookings(bookingsRes);
       setNotifications(notificationsRes);
+      setSosAlerts(sosAlertsRes);
 
       if (currentSession.user.role === 'DISPATCHER') {
         const [driversRes, usersRes] = await Promise.all([
@@ -125,6 +120,7 @@ export default function App() {
     setDrivers([]);
     setUsers([]);
     setNotifications([]);
+    setSosAlerts([]);
     setNotificationsOpen(false);
   }
 
@@ -134,6 +130,7 @@ export default function App() {
     setDrivers([]);
     setUsers([]);
     setNotifications([]);
+    setSosAlerts([]);
     setNotificationsOpen(false);
   }
 
@@ -154,71 +151,11 @@ export default function App() {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   }
 
-  const quotaBanner = mapsIssue ? (
-    <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3">
-      <span className="text-center">
-        {mapsIssue === 'referrer' ? (
-          <>
-            Google Maps API key is not authorized for{' '}
-            <span className="font-mono font-semibold">{window.location.origin}</span>. Add this
-            domain to HTTP referrers in{' '}
-            <a
-              href="https://console.cloud.google.com/google/maps-apis/credentials?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              Google Cloud Console
-            </a>{' '}
-            or configure a production Maps key.
-          </>
-        ) : mapsIssue === 'auth' ? (
-          <>
-            Google Maps failed to authenticate. Check your{' '}
-            <span className="font-mono font-semibold">VITE_GOOGLE_MAPS_API_KEY</span> and enabled
-            Maps APIs in{' '}
-            <a
-              href="https://console.cloud.google.com/google/maps-apis/credentials?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              Google Cloud Console
-            </a>
-            .
-          </>
-        ) : (
-          <>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
-          </>
-        )}
-      </span>
-      <button
-        type="button"
-        onClick={() => setMapsIssue(null)}
-        aria-label="Dismiss Google Maps notice"
-        className="p-1 rounded hover:bg-amber-200/60 text-amber-900 shrink-0 transition-colors"
-      >
-        <X className="w-3.5 h-3.5" aria-hidden="true" />
-      </button>
-    </div>
-  ) : null;
-
   if (bootstrapping) {
     return (
       <BulanMapProvider>
-        {quotaBanner}
-        <div className="min-h-screen bg-zinc-50 flex items-center justify-center">
-          <div className="text-sm font-medium text-zinc-600">
+        <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center">
+          <div className="text-sm font-medium text-zinc-600 dark:text-zinc-300">
             Loading e-TODA Bulan...
           </div>
         </div>
@@ -229,7 +166,6 @@ export default function App() {
   if (!session) {
     return (
       <BulanMapProvider>
-        {quotaBanner}
         <LandingAuthView onAuthenticated={handleAuthenticated} />
       </BulanMapProvider>
     );
@@ -261,6 +197,11 @@ export default function App() {
               b.status === 'ASSIGNED' ||
               b.status === 'IN_PROGRESS'),
         ).length,
+      },
+      {
+        id: 'fares',
+        label: 'Fare Calculator',
+        icon: <Calculator className="w-4 h-4" aria-hidden="true" />,
       },
       {
         id: 'status',
@@ -338,6 +279,11 @@ export default function App() {
         badgeCount: activeDriverCount,
       },
       {
+        id: 'earnings',
+        label: 'Earnings Summary',
+        icon: <BarChart3 className="w-4 h-4" aria-hidden="true" />,
+      },
+      {
         id: 'history',
         label: 'Completed History',
         icon: <History className="w-4 h-4" aria-hidden="true" />,
@@ -362,7 +308,6 @@ export default function App() {
 
   return (
     <BulanMapProvider>
-      {quotaBanner}
       <WorkspaceShell
         user={session.user}
         portalTitle={portalTitle}
@@ -394,7 +339,9 @@ export default function App() {
                 activeTab={activeNav || 'book'}
                 studentProfile={session.studentProfile}
                 bookings={bookings}
+                sosAlerts={sosAlerts}
                 onRefresh={handleRefresh}
+                onNavigateTab={setActiveNav}
               />
             )}
 
@@ -405,6 +352,7 @@ export default function App() {
                 bookings={bookings}
                 drivers={drivers}
                 users={users}
+                sosAlerts={sosAlerts}
                 onRefresh={handleRefresh}
                 onNavigateTab={setActiveNav}
               />
@@ -415,6 +363,7 @@ export default function App() {
                 activeTab={activeNav || 'assigned'}
                 driver={session.driver}
                 bookings={bookings}
+                sosAlerts={sosAlerts}
                 onRefresh={handleRefresh}
               />
             )}

@@ -14,7 +14,34 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   role: text('role').notNull(),
+  contactNumber: text('contact_number'),
+  phoneVerified: boolean('phone_verified').notNull().default(false),
+  emailVerified: boolean('email_verified').notNull().default(false),
   profilePictureUrl: text('profile_picture_url'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const emailOtpChallenges = pgTable('email_otp_challenges', {
+  id: serial('id').primaryKey(),
+  challengeId: text('challenge_id').notNull().unique(),
+  email: text('email').notNull(),
+  otpHash: text('otp_hash').notNull(),
+  salt: text('salt').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  expiresAt: text('expires_at').notNull(),
+  consumedAt: text('consumed_at'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const phoneOtpChallenges = pgTable('phone_otp_challenges', {
+  id: serial('id').primaryKey(),
+  challengeId: text('challenge_id').notNull().unique(),
+  contactNumber: text('contact_number').notNull(),
+  otpHash: text('otp_hash').notNull(),
+  salt: text('salt').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  expiresAt: text('expires_at').notNull(),
+  consumedAt: text('consumed_at'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -125,6 +152,30 @@ export const driverReviews = pgTable('driver_reviews', {
   createdAt: text('created_at').notNull(),
 });
 
+export const sosAlerts = pgTable('sos_alerts', {
+  id: serial('id').primaryKey(),
+  senderUserId: integer('sender_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  senderRole: text('sender_role').notNull(),
+  bookingId: integer('booking_id').references(() => bookings.id, {
+    onDelete: 'set null',
+  }),
+  emergencyType: text('emergency_type').notNull(),
+  locationLabel: text('location_label').notNull(),
+  latitude: text('latitude'),
+  longitude: text('longitude'),
+  details: text('details'),
+  status: text('status').notNull().default('ACTIVE'),
+  acknowledgedByUserId: integer('acknowledged_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  acknowledgedAt: text('acknowledged_at'),
+  resolvedAt: text('resolved_at'),
+  resolutionNote: text('resolution_note'),
+  createdAt: text('created_at').notNull(),
+});
+
 export const usersRelations = relations(users, ({ one, many }) => ({
   studentProfile: one(studentProfiles, {
     fields: [users.id],
@@ -209,5 +260,16 @@ export const driverReviewsRelations = relations(driverReviews, ({ one }) => ({
   studentProfile: one(studentProfiles, {
     fields: [driverReviews.studentProfileId],
     references: [studentProfiles.id],
+  }),
+}));
+
+export const sosAlertsRelations = relations(sosAlerts, ({ one }) => ({
+  sender: one(users, {
+    fields: [sosAlerts.senderUserId],
+    references: [users.id],
+  }),
+  booking: one(bookings, {
+    fields: [sosAlerts.bookingId],
+    references: [bookings.id],
   }),
 }));

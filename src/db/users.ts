@@ -7,6 +7,7 @@ export async function getOrCreateFirebaseUser(input: {
   uid: string;
   email: string;
   fullName?: string;
+  emailVerified?: boolean;
   preferredRole?: 'STUDENT' | 'DRIVER' | 'DISPATCHER';
 }) {
   try {
@@ -25,10 +26,15 @@ export async function getOrCreateFirebaseUser(input: {
     let userRecord = existingByEmail[0];
 
     if (userRecord) {
-      if (userRecord.uid !== input.uid) {
+      const updates: Partial<typeof users.$inferInsert> = {};
+      if (userRecord.uid !== input.uid) updates.uid = input.uid;
+      if (input.emailVerified && !userRecord.emailVerified) {
+        updates.emailVerified = true;
+      }
+      if (Object.keys(updates).length > 0) {
         const updated = await db
           .update(users)
-          .set({ uid: input.uid })
+          .set(updates)
           .where(eq(users.id, userRecord.id))
           .returning();
         userRecord = updated[0] || userRecord;
@@ -51,6 +57,7 @@ export async function getOrCreateFirebaseUser(input: {
           fullName: displayName,
           passwordHash: placeholderHash,
           role,
+          emailVerified: Boolean(input.emailVerified),
           createdAt,
         })
         .onConflictDoUpdate({
@@ -58,6 +65,7 @@ export async function getOrCreateFirebaseUser(input: {
           set: {
             email: normalizedEmail,
             fullName: displayName,
+            ...(input.emailVerified ? { emailVerified: true } : {}),
           },
         })
         .returning();

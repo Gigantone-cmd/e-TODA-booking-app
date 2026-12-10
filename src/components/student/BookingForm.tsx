@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Banknote, CalendarPlus, CheckCircle2, ChevronDown, ChevronUp, Clock, MapPin, RotateCcw } from 'lucide-react';
+import { Calculator, Banknote, CalendarPlus, CheckCircle2, ChevronDown, ChevronUp, Clock, MapPin, RotateCcw } from 'lucide-react';
 import { ApiClientError, api } from '../../api/client';
-import type { StudentProfile } from '../../types/etoda';
+import type { EnrichedBooking, SosAlertView, StudentProfile } from '../../types/etoda';
 import { BulanMapPanel } from '../common/BulanMapPanel';
+import { SosEmergencyControl } from '../common/SosEmergencyControl';
+import type { CalculatorBookingPrefill } from './FareMatrixCalculator';
 import {
   FEATURED_BARANGAY_TARIFFS,
   estimateBulanFare,
@@ -13,7 +15,12 @@ import {
 
 interface BookingFormProps {
   studentProfile: StudentProfile | null;
+  bookings?: EnrichedBooking[];
+  sosAlerts?: SosAlertView[];
   onCreated: () => Promise<void>;
+  prefillRoute?: CalculatorBookingPrefill | null;
+  onPrefillConsumed?: () => void;
+  onOpenFareCalculator?: () => void;
 }
 
 const ROUTE_PRESETS: Array<{
@@ -98,7 +105,15 @@ function getDefaultScheduleInput(): string {
   return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
 }
 
-export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
+export function BookingForm({
+  studentProfile,
+  bookings = [],
+  sosAlerts = [],
+  onCreated,
+  prefillRoute,
+  onPrefillConsumed,
+  onOpenFareCalculator,
+}: BookingFormProps) {
   const [pickupPoint, setPickupPoint] = useState(
     studentProfile?.pickupAddress || ROUTE_PRESETS[0].pickupPoint,
   );
@@ -136,6 +151,18 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
     () => estimateBulanTravelTime(pickupPoint, destination),
     [pickupPoint, destination],
   );
+
+  useEffect(() => {
+    if (!prefillRoute) return;
+    setPickupPoint(prefillRoute.pickupPoint);
+    setDestination(prefillRoute.destination);
+    setFareAmount(String(prefillRoute.fareAmount));
+    setManualFareOverride(false);
+    if (prefillRoute.notes) {
+      setNotes(prefillRoute.notes);
+    }
+    onPrefillConsumed?.();
+  }, [prefillRoute, onPrefillConsumed]);
 
   useEffect(() => {
     if (!manualFareOverride) {
@@ -177,25 +204,58 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
   }
 
   return (
-    <section className="bg-white border border-zinc-200 rounded-xl p-4 sm:p-6">
-      <div className="pb-5 border-b border-zinc-100">
-        <h2 className="text-base font-semibold text-zinc-900 flex items-center gap-2">
-          <CalendarPlus className="w-4 h-4 text-ssu-maroon-700" aria-hidden="true" />
-          <span>Submit Advance Tricycle Booking</span>
-        </h2>
-        <p className="text-xs text-zinc-500 mt-1">
-          Enter your pickup point and drop-off destination separately. A TODA dispatcher
-          will assign an available driver to your request.
-        </p>
+    <section className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 sm:p-6">
+      <div className="pb-5 border-b border-zinc-100 dark:border-zinc-800">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <CalendarPlus className="w-4 h-4 text-ssu-maroon-700 dark:text-rose-400" aria-hidden="true" />
+              <span>Submit Advance Tricycle Booking</span>
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              Enter your pickup point and drop-off destination separately. A TODA dispatcher
+              will assign an available driver to your request.
+            </p>
+          </div>
+          <div className="self-start sm:self-auto shrink-0">
+            <SosEmergencyControl
+              role="STUDENT"
+              bookings={bookings}
+              sosAlerts={sosAlerts}
+              defaultLocation={studentProfile?.pickupAddress || ''}
+              onAlertSent={onCreated}
+              compact
+            />
+          </div>
+        </div>
+        {(() => {
+          const activeSos = sosAlerts.find(
+            (a) => a.status === 'ACTIVE' || a.status === 'ACKNOWLEDGED',
+          );
+          if (!activeSos) return null;
+          return (
+            <div
+              role="status"
+              className="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 text-xs text-red-900 dark:text-red-100"
+            >
+              <span className="font-bold">
+                {activeSos.status === 'ACKNOWLEDGED'
+                  ? `SOS Acknowledged by ${activeSos.acknowledgedByName || 'TODA Dispatch'}`
+                  : 'Active SOS Alert Sent'}
+              </span>{' '}
+              — {activeSos.locationLabel}
+            </div>
+          );
+        })()}
       </div>
 
       {createdRef && (
-        <div className="mt-5 p-4 bg-emerald-50 border border-emerald-200 rounded-lg flex items-start gap-3">
+        <div className="mt-5 p-4 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-lg flex items-start gap-3">
           <CheckCircle2
-            className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0"
+            className="w-4 h-4 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          <div className="text-xs text-emerald-900">
+          <div className="text-xs text-emerald-900 dark:text-emerald-200">
             <span className="font-semibold">Booking {createdRef} received</span> — status is
             now <span className="font-mono font-semibold">PENDING</span>. You will receive
             an in-app notification once a driver is assigned.
@@ -206,7 +266,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
       {submitError && (
         <div
           role="alert"
-          className="mt-5 p-3.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg"
+          className="mt-5 p-3.5 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg"
         >
           {submitError}
         </div>
@@ -218,7 +278,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label
                 htmlFor="booking-pickup"
-                className="block text-xs font-bold text-zinc-900"
+                className="block text-xs font-bold text-zinc-900 dark:text-zinc-100"
               >
                 Pickup Point
               </label>
@@ -230,7 +290,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                 className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border transition-colors ${
                   mapPickerTarget === 'pickup'
                     ? 'border-ssu-maroon-700 bg-ssu-maroon-700 text-white font-medium'
-                    : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50'
+                    : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-700'
                 }`}
               >
                 <MapPin className="w-3 h-3" aria-hidden="true" />
@@ -243,10 +303,10 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
               value={pickupPoint}
               onChange={(e) => setPickupPoint(e.target.value)}
               placeholder="e.g. Zone 8 Boarding House"
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
+              className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
             />
             {fieldErrors.pickupPoint && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.pickupPoint}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.pickupPoint}</p>
             )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {PICKUP_PRESETS.map((pickup) => (
@@ -259,8 +319,8 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                   }}
                   className={`px-2 py-0.5 text-[11px] rounded border transition-colors ${
                     pickupPoint === pickup
-                      ? 'border-ssu-maroon-700 bg-ssu-maroon-50 text-ssu-maroon-800 font-medium'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                      ? 'border-ssu-maroon-700 dark:border-rose-500 bg-ssu-maroon-50 dark:bg-ssu-maroon-950/60 text-ssu-maroon-800 dark:text-rose-200 font-medium'
+                      : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700'
                   }`}
                 >
                   <span>{pickup}</span>
@@ -276,7 +336,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label
                 htmlFor="booking-destination"
-                className="block text-xs font-bold text-zinc-900"
+                className="block text-xs font-bold text-zinc-900 dark:text-zinc-100"
               >
                 Destination
               </label>
@@ -290,7 +350,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                 className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border transition-colors ${
                   mapPickerTarget === 'destination'
                     ? 'border-ssu-maroon-700 bg-ssu-maroon-700 text-white font-medium'
-                    : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50'
+                    : 'border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-700'
                 }`}
               >
                 <MapPin className="w-3 h-3" aria-hidden="true" />
@@ -305,10 +365,10 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
               placeholder="e.g. SorSU Bulan Main Gate"
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
+              className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
             />
             {fieldErrors.destination && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.destination}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.destination}</p>
             )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {DESTINATION_PRESETS.map((dest) => (
@@ -321,8 +381,8 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                   }}
                   className={`px-2 py-0.5 text-[11px] rounded border transition-colors ${
                     destination === dest
-                      ? 'border-ssu-maroon-700 bg-ssu-maroon-50 text-ssu-maroon-800 font-medium'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                      ? 'border-ssu-maroon-700 dark:border-rose-500 bg-ssu-maroon-50 dark:bg-ssu-maroon-950/60 text-ssu-maroon-800 dark:text-rose-200 font-medium'
+                      : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700'
                   }`}
                 >
                   {dest}
@@ -333,7 +393,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
         </div>
 
         <div>
-          <div className="text-[11px] font-bold text-zinc-900 mb-1.5">
+          <div className="text-[11px] font-bold text-zinc-900 dark:text-zinc-100 mb-1.5">
             Quick Campus Route Presets
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -352,8 +412,8 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                   }}
                   className={`px-2.5 py-1 text-xs rounded-md border transition-colors ${
                     active
-                      ? 'border-ssu-maroon-700 bg-ssu-maroon-50 text-ssu-maroon-800 font-medium'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                      ? 'border-ssu-maroon-700 dark:border-rose-500 bg-ssu-maroon-50 dark:bg-ssu-maroon-950/60 text-ssu-maroon-800 dark:text-rose-200 font-medium'
+                      : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700'
                   }`}
                 >
                   {preset.label}
@@ -365,17 +425,17 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
 
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-            <span className="text-[11px] font-bold text-zinc-900">
+            <span className="text-[11px] font-bold text-zinc-900 dark:text-zinc-100">
               Bulan Landmarks (Quick Fill)
             </span>
-            <div className="flex items-center gap-1 p-0.5 bg-zinc-100 rounded-md">
+            <div className="flex items-center gap-1 p-0.5 bg-zinc-100 dark:bg-zinc-800 rounded-md">
               <button
                 type="button"
                 onClick={() => setLandmarkFillTarget('pickup')}
                 className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors ${
                   landmarkFillTarget === 'pickup'
-                    ? 'bg-white text-zinc-900 shadow-sm'
-                    : 'text-zinc-600 hover:text-zinc-900'
+                    ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                    : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100'
                 }`}
               >
                 Set Pickup
@@ -385,8 +445,8 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                 onClick={() => setLandmarkFillTarget('destination')}
                 className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors ${
                   landmarkFillTarget === 'destination'
-                    ? 'bg-white text-zinc-900 shadow-sm'
-                    : 'text-zinc-600 hover:text-zinc-900'
+                    ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                    : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100'
                 }`}
               >
                 Set Destination
@@ -413,8 +473,8 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                   }}
                   className={`px-2.5 py-1 text-xs rounded-md border transition-colors ${
                     active
-                      ? 'border-ssu-maroon-700 bg-ssu-maroon-50 text-ssu-maroon-800 font-medium'
-                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
+                      ? 'border-ssu-maroon-700 dark:border-rose-500 bg-ssu-maroon-50 dark:bg-ssu-maroon-950/60 text-ssu-maroon-800 dark:text-rose-200 font-medium'
+                      : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700'
                   }`}
                 >
                   {landmark}
@@ -455,7 +515,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
           <div>
             <label
               htmlFor="booking-scheduled"
-              className="block text-xs font-bold text-zinc-900 mb-1.5"
+              className="block text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-1.5"
             >
               Scheduled Pickup Date &amp; Time
             </label>
@@ -464,17 +524,17 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
               type="datetime-local"
               value={scheduledAt}
               onChange={(e) => setScheduledAt(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
+              className="w-full px-3.5 py-2.5 text-sm font-mono bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700 [color-scheme:light] dark:[color-scheme:dark]"
             />
             {fieldErrors.scheduledAt && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.scheduledAt}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.scheduledAt}</p>
             )}
           </div>
 
           <div>
             <label
               htmlFor="booking-contact"
-              className="block text-xs font-bold text-zinc-900 mb-1.5"
+              className="block text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-1.5"
             >
               Contact Number
             </label>
@@ -484,10 +544,10 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
               value={contactNumber}
               onChange={(e) => setContactNumber(e.target.value)}
               placeholder="09171234501"
-              className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
+              className="w-full px-3.5 py-2.5 text-sm font-mono bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
             />
             {fieldErrors.contactNumber && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.contactNumber}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.contactNumber}</p>
             )}
           </div>
         </div>
@@ -495,7 +555,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
         <div>
           <label
             htmlFor="booking-notes"
-            className="block text-xs font-bold text-zinc-900 mb-1.5"
+            className="block text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-1.5"
           >
             Passenger &amp; Ride Instructions (Optional)
           </label>
@@ -505,30 +565,40 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. 2 passengers, carrying project box, text on arrival"
-            className="w-full px-3.5 py-2.5 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
+            className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
           />
-          <p className="mt-1 text-[11px] text-zinc-500">
+          <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
             Specify passenger count, baggage, or driver arrival cues without repeating your
             pickup or destination.
           </p>
         </div>
 
         {/* Commuter Fare, Travel Time & Payment Section */}
-        <div className="p-3.5 sm:p-4 bg-zinc-50 border border-zinc-200 rounded-xl space-y-4">
+        <div className="p-3.5 sm:p-4 bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700 rounded-xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
-              <h3 className="text-xs font-semibold text-zinc-900">
+              <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                 Commuter Fare, Estimated Travel Time &amp; Cash Payment
               </h3>
-              <p className="text-[11px] text-zinc-500 mt-0.5">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                 Automatically priced by Bulan zone &amp; barangay; paid in cash to your TODA driver.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              {onOpenFareCalculator && (
+                <button
+                  type="button"
+                  onClick={onOpenFareCalculator}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-ssu-maroon-700 dark:text-rose-300 bg-ssu-maroon-50 dark:bg-ssu-maroon-950/60 border border-ssu-maroon-200 dark:border-rose-800 hover:bg-ssu-maroon-100 dark:hover:bg-ssu-maroon-900/60 rounded-md transition-colors"
+                >
+                  <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Fare Calculator</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowFareMatrix((prev) => !prev)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-zinc-700 bg-white border border-zinc-300 hover:bg-zinc-100 rounded-md transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md transition-colors"
               >
                 <span>Barangay Fare Matrix</span>
                 {showFareMatrix ? (
@@ -537,11 +607,11 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                   <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
               </button>
-              <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-teal-700 tabular-nums">
+              <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-teal-700 dark:text-teal-400 tabular-nums">
                 <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{travelEstimate.estimatedMinutes} min</span>
               </span>
-              <span className="font-mono text-sm font-bold text-ssu-maroon-700 tabular-nums">
+              <span className="font-mono text-sm font-bold text-ssu-maroon-700 dark:text-rose-300 tabular-nums">
                 ₱{Number(fareAmount) || fareEstimate.fareAmount}
               </span>
             </div>
@@ -552,7 +622,7 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label
                   htmlFor="booking-fare"
-                  className="block text-xs font-medium text-zinc-700"
+                  className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
                 >
                   Estimated Fare (PHP)
                 </label>
@@ -563,19 +633,19 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                       setManualFareOverride(false);
                       setFareAmount(String(fareEstimate.fareAmount));
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-ssu-maroon-700 hover:text-ssu-maroon-800"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-ssu-maroon-700 dark:text-rose-300 hover:text-ssu-maroon-800 dark:hover:text-rose-200"
                   >
                     <RotateCcw className="w-3 h-3" aria-hidden="true" />
                     <span>Use Auto (₱{fareEstimate.fareAmount})</span>
                   </button>
                 ) : (
-                  <span className="text-[11px] font-medium text-emerald-700">
+                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                     Auto-priced by barangay
                   </span>
                 )}
               </div>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-500">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
                   ₱
                 </span>
                 <input
@@ -589,40 +659,40 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
                     setManualFareOverride(true);
                     setFareAmount(e.target.value);
                   }}
-                  className="w-full pl-8 pr-3.5 py-2 text-sm font-mono bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
+                  className="w-full pl-8 pr-3.5 py-2 text-sm font-mono bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
                 />
               </div>
-              <p className="mt-1 text-[11px] text-zinc-500">
+              <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                 {fareEstimate.ruleLabel}
               </p>
               {fieldErrors.fareAmount && (
-                <p className="mt-1 text-xs text-red-600">{fieldErrors.fareAmount}</p>
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{fieldErrors.fareAmount}</p>
               )}
             </div>
 
             <div>
-              <span className="block text-xs font-medium text-zinc-700 mb-1.5">
+              <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Estimated Travel Time
               </span>
-              <div className="px-3.5 py-2 rounded-lg border border-teal-200 bg-teal-50/70 text-teal-900 flex items-center justify-between gap-2">
+              <div className="px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/50 text-teal-900 dark:text-teal-200 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums">
-                  <Clock className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                  <Clock className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
                   <span>{travelEstimate.estimatedMinutes} minutes</span>
                 </span>
-                <span className="font-mono text-[11px] text-teal-700 tabular-nums">
+                <span className="font-mono text-[11px] text-teal-700 dark:text-teal-300 tabular-nums">
                   ~{travelEstimate.distanceKm.toFixed(1)} km
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-zinc-500">
+              <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                 {travelEstimate.routeSummary}
               </p>
             </div>
 
             <div>
-              <span className="block text-xs font-medium text-zinc-700 mb-1.5">
+              <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Payment Method
               </span>
-              <div className="px-3.5 py-2 rounded-lg border border-ssu-maroon-700 bg-ssu-maroon-50 text-ssu-maroon-900 text-xs font-semibold flex items-center justify-between gap-2">
+              <div className="px-3.5 py-2 rounded-lg border border-ssu-maroon-700 dark:border-rose-500/70 bg-ssu-maroon-50 dark:bg-ssu-maroon-950/60 text-ssu-maroon-900 dark:text-rose-200 text-xs font-semibold flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5">
                   <Banknote className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Cash on Pickup / Drop-off</span>
@@ -632,21 +702,21 @@ export function BookingForm({ studentProfile, onCreated }: BookingFormProps) {
           </div>
 
           {showFareMatrix && (
-            <div className="pt-3 border-t border-zinc-200">
-              <div className="text-[11px] font-semibold text-zinc-700 mb-2">
+            <div className="pt-3 border-t border-zinc-200 dark:border-zinc-700">
+              <div className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 mb-2">
                 Automated Barangay &amp; Zone Fare Matrix (Bulan, Sorsogon)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {FEATURED_BARANGAY_TARIFFS.map((row) => (
                   <div
                     key={row.zone}
-                    className="flex items-center justify-between gap-2 px-3 py-2 bg-white border border-zinc-200 rounded-lg text-xs"
+                    className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="font-medium text-zinc-900 truncate">{row.zone}</div>
-                      <div className="text-[10px] text-zinc-500 truncate">{row.note}</div>
+                      <div className="font-medium text-zinc-900 dark:text-zinc-100 truncate">{row.zone}</div>
+                      <div className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">{row.note}</div>
                     </div>
-                    <span className="font-mono font-bold text-ssu-maroon-700 tabular-nums shrink-0">
+                    <span className="font-mono font-bold text-ssu-maroon-700 dark:text-rose-300 tabular-nums shrink-0">
                       ₱{row.fare}
                     </span>
                   </div>

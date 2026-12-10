@@ -21,6 +21,9 @@ export interface PublicUser {
   fullName: string;
   email: string;
   role: UserRole;
+  contactNumber?: string | null;
+  phoneVerified?: boolean;
+  emailVerified?: boolean;
   profilePictureUrl?: string | null;
   createdAt: string;
 }
@@ -152,4 +155,38 @@ export interface AuthSession {
   dispatcherProfile?: DispatcherProfile | null;
   loginAllowed?: boolean;
   message?: string;
+}
+
+export type SosEmergencyType =
+  | 'ROADSIDE_BREAKDOWN'
+  | 'ACCIDENT_OR_INJURY'
+  | 'SAFETY_THREAT'
+  | 'MEDICAL_URGENT'
+  | 'OTHER';
+
+export type SosAlertStatus = 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED';
+
+export interface SosAlertView {
+  id: number;
+  senderUserId: number;
+  senderRole: UserRole;
+  bookingId: number | null;
+  emergencyType: SosEmergencyType;
+  locationLabel: string;
+  latitude: string | null;
+  longitude: string | null;
+  details: string | null;
+  status: SosAlertStatus;
+  acknowledgedByUserId: number | null;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+  senderName: string;
+  senderEmail: string;
+  senderContactNumber: string | null;
+  senderIdentifier: string | null;
+  bookingReferenceCode: string | null;
+  bookingRouteLabel: string | null;
+  acknowledgedByName: string | null;
 }

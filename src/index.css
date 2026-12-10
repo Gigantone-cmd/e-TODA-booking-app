@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: Arial, "Helvetica Neue", Helvetica, sans-serif;
@@ -12,6 +13,7 @@
   --color-ssu-maroon-700: #800000;
   --color-ssu-maroon-800: #660000;
   --color-ssu-maroon-900: #4c0000;
+  --color-ssu-maroon-950: #2b0606;
 
   --color-ssu-gold-50: #fefce8;
   --color-ssu-gold-100: #fef9c3;
@@ -28,6 +30,13 @@
     background-color: #fafafa;
   }
 
+  html.dark,
+  html.dark body {
+    color: #f4f4f5;
+    background-color: #09090b;
+    color-scheme: dark;
+  }
+
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
@@ -35,4 +44,104 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+  font-family: var(--font-sans);
+}
+
+.etoda-map-popup {
+  min-width: 170px;
+  max-width: 240px;
+  font-family: Arial, sans-serif;
+  color: #18181b;
+}
+
+.etoda-map-popup-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #800000;
+}
+
+.etoda-map-popup-tag--gold {
+  color: #a16207;
+}
+
+.etoda-map-popup-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #18181b;
+  margin-top: 2px;
+}
+
+.etoda-map-popup-address {
+  font-size: 11px;
+  color: #52525b;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+.etoda-map-popup-coords {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: #71717a;
+  margin-top: 4px;
+}
+
+html.dark .etoda-map-street .leaflet-tile-pane {
+  filter: brightness(0.84) contrast(1.06) saturate(0.88);
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background-color: #18181b;
+  color: #f4f4f5;
+  border: 1px solid #27272a;
+}
+
+html.dark .etoda-map-popup {
+  color: #f4f4f5;
+}
+
+html.dark .etoda-map-popup-tag {
+  color: #fda4af;
+}
+
+html.dark .etoda-map-popup-tag--gold {
+  color: #fde047;
+}
+
+html.dark .etoda-map-popup-title {
+  color: #fafafa;
+}
+
+html.dark .etoda-map-popup-address {
+  color: #d4d4d8;
+}
+
+html.dark .etoda-map-popup-coords {
+  color: #a1a1aa;
+}
+
+html.dark .leaflet-control-zoom a {
+  background-color: #18181b;
+  color: #e4e4e7;
+  border-color: #3f3f46;
+}
+
+html.dark .leaflet-control-zoom a:hover {
+  background-color: #27272a;
+  color: #ffffff;
+}
+
+html.dark .leaflet-control-attribution {
+  background-color: rgba(24, 24, 27, 0.85);
+  color: #a1a1aa;
+}
+
+html.dark .leaflet-control-attribution a {
+  color: #fda4af;
 }

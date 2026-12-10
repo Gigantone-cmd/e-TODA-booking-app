@@ -516,7 +516,7 @@ export function estimateBulanFare(
   };
 }
 
-const ZONE_DISTANCE_KM: Record<string, number> = {
+export const ZONE_DISTANCE_KM: Record<string, number> = {
   'sorsu-campus': 0.8,
   'zone-8': 0.9,
   'zone-7': 1.1,
@@ -552,6 +552,45 @@ const ZONE_DISTANCE_KM: Record<string, number> = {
   bonga: 6.2,
   butag: 8.0,
 };
+
+export interface CampusFareMatrixRow {
+  id: string;
+  name: string;
+  district: string;
+  tier: BulanFareTier;
+  tierLabel: string;
+  campusFare: number;
+  townCoreFare: number;
+  distanceKm: number;
+  estimatedMinutes: number;
+}
+
+const TIER_LABELS: Record<BulanFareTier, string> = {
+  CAMPUS: 'Campus Vicinity',
+  POBLACION_CORE: 'Poblacion Core',
+  POBLACION_EDGE: 'Poblacion Edge',
+  TERMINAL: 'Town Terminal',
+  BARANGAY: 'Town Barangay',
+};
+
+export function getCampusFareMatrixRows(): CampusFareMatrixRow[] {
+  return BULAN_TARIFF_ZONES.map((zone) => {
+    const campusEstimate = estimateBulanFare('SorSU Bulan Campus', zone.name);
+    const townEstimate = estimateBulanFare('Zone 4', zone.name);
+    const travel = estimateBulanTravelTime('SorSU Bulan Campus', zone.name);
+    return {
+      id: zone.id,
+      name: zone.name,
+      district: zone.district,
+      tier: zone.tier,
+      tierLabel: TIER_LABELS[zone.tier],
+      campusFare: campusEstimate.fareAmount,
+      townCoreFare: townEstimate.fareAmount,
+      distanceKm: travel.distanceKm,
+      estimatedMinutes: travel.estimatedMinutes,
+    };
+  });
+}
 
 function estimateRouteDistanceKm(pickupPoint: string, destination: string): number {
   const pickupZone = matchBulanTariffZone(pickupPoint);

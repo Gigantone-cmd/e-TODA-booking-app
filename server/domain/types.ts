@@ -13,6 +13,9 @@ export interface User {
   email: string;
   passwordHash: string;
   role: UserRole;
+  contactNumber?: string | null;
+  phoneVerified?: boolean;
+  emailVerified?: boolean;
   profilePictureUrl?: string | null;
   createdAt: string;
 }
@@ -22,7 +25,34 @@ export interface PublicUser {
   fullName: string;
   email: string;
   role: UserRole;
+  contactNumber?: string | null;
+  phoneVerified?: boolean;
+  emailVerified?: boolean;
   profilePictureUrl?: string | null;
+  createdAt: string;
+}
+
+export interface EmailOtpChallenge {
+  id: number;
+  challengeId: string;
+  email: string;
+  otpHash: string;
+  salt: string;
+  attempts: number;
+  expiresAt: string;
+  consumedAt: string | null;
+  createdAt: string;
+}
+
+export interface PhoneOtpChallenge {
+  id: number;
+  challengeId: string;
+  contactNumber: string;
+  otpHash: string;
+  salt: string;
+  attempts: number;
+  expiresAt: string;
+  consumedAt: string | null;
   createdAt: string;
 }
 
@@ -165,4 +195,41 @@ export interface UserRecordView {
   studentProfile: StudentProfile | null;
   driver: Driver | null;
   dispatcherProfile?: DispatcherProfile | null;
+}
+
+export type SosEmergencyType =
+  | 'ROADSIDE_BREAKDOWN'
+  | 'ACCIDENT_OR_INJURY'
+  | 'SAFETY_THREAT'
+  | 'MEDICAL_URGENT'
+  | 'OTHER';
+
+export type SosAlertStatus = 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED';
+
+export interface SosAlert {
+  id: number;
+  senderUserId: number;
+  senderRole: UserRole;
+  bookingId: number | null;
+  emergencyType: SosEmergencyType;
+  locationLabel: string;
+  latitude: string | null;
+  longitude: string | null;
+  details: string | null;
+  status: SosAlertStatus;
+  acknowledgedByUserId: number | null;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+}
+
+export interface SosAlertView extends SosAlert {
+  senderName: string;
+  senderEmail: string;
+  senderContactNumber: string | null;
+  senderIdentifier: string | null;
+  bookingReferenceCode: string | null;
+  bookingRouteLabel: string | null;
+  acknowledgedByName: string | null;
 }

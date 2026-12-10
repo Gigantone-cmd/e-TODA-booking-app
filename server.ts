@@ -7,33 +7,18 @@ import { bookingRouter } from './server/presentation/routes/bookingRoutes.ts';
 import { dispatchRouter } from './server/presentation/routes/dispatchRoutes.ts';
 import { driverRouter } from './server/presentation/routes/driverRoutes.ts';
 import { notificationRouter } from './server/presentation/routes/notificationRoutes.ts';
+import { sosRouter } from './server/presentation/routes/sosRoutes.ts';
 
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
-
-  app.get('/api/config/maps', (_req, res) => {
-    const rawKey = (
-      process.env.VITE_GOOGLE_MAPS_API_KEY ||
-      process.env.GOOGLE_MAPS_API_KEY ||
-      process.env.GOOGLE_MAPS_PLATFORM_API_KEY ||
-      process.env.GMAPS_API_KEY ||
-      ''
-    ).trim();
-    const apiKey =
-      !rawKey ||
-      rawKey === 'MY_GOOGLE_MAPS_API_KEY' ||
-      rawKey === 'YOUR_GOOGLE_MAPS_API_KEY'
-        ? ''
-        : rawKey;
-    res.json({ apiKey });
-  });
 
   app.use('/api/auth', authRouter);
   app.use('/api/bookings', bookingRouter);
   app.use('/api/driver', driverRouter);
   app.use('/api/dispatch', dispatchRouter);
   app.use('/api/notifications', notificationRouter);
+  app.use('/api/sos', sosRouter);
 
   app.use('/api', apiErrorHandler);
 

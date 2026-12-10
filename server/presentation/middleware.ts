@@ -25,13 +25,39 @@ function parseCookies(header: string | undefined): Record<string, string> {
   return result;
 }
 
-function extractToken(req: Request): string | null {
+function extractTokens(req: Request): {
+  bearerToken: string | null;
+  cookieToken: string | null;
+} {
   const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice('Bearer '.length).trim();
-  }
+  const bearerToken =
+    authHeader && authHeader.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length).trim() || null
+      : null;
   const cookies = parseCookies(req.headers.cookie);
-  return cookies.etoda_session || null;
+  const cookieToken = cookies.etoda_session || null;
+  return { bearerToken, cookieToken };
+}
+
+function isJwtShape(token: string): boolean {
+  return /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token);
+}
+
+function hasValidCsrfOriginOrHeader(req: Request): boolean {
+  if (req.headers['x-requested-with']) return true;
+  const origin = req.headers.origin;
+  const forwardedHost = req.headers['x-forwarded-host'];
+  const expectedHost = (
+    Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost || req.headers.host || ''
+  )
+    .split(',')[0]
+    .trim();
+  if (!origin || !expectedHost) return false;
+  try {
+    return new URL(origin).host === expectedHost;
+  } catch {
+    return false;
+  }
 }
 
 export async function requireAuth(
@@ -39,7 +65,8 @@ export async function requireAuth(
   res: Response,
   next: NextFunction,
 ) {
-  const token = extractToken(req);
+  const { bearerToken, cookieToken } = extractTokens(req);
+  const token = bearerToken || cookieToken;
   if (!token) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
@@ -47,8 +74,23 @@ export async function requireAuth(
 
   const payload = verifySessionToken(token);
   if (payload) {
+    const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase());
+    if (!bearerToken && cookieToken && isMutation && !hasValidCsrfOriginOrHeader(req)) {
+      res.status(403).json({ error: 'Invalid request origin.' });
+      return;
+    }
     req.sessionUser = { userId: payload.userId, role: payload.role };
     next();
+    return;
+  }
+
+  // If the client presented an invalid/stale 2-part session token (e.g. expired cookie
+  // or cookie from a prior server restart), clear it instead of sending it to Firebase.
+  if (!isJwtShape(token)) {
+    if (cookieToken) {
+      clearSessionCookie(res);
+    }
+    res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
     return;
   }
 
@@ -73,7 +115,21 @@ export async function requireAuth(
     };
     next();
   } catch (error) {
-    console.error('Error verifying auth token:', error);
+    const code =
+      error && typeof error === 'object' && 'code' in error
+        ? String((error as { code?: unknown }).code || '')
+        : '';
+    if (
+      code !== 'auth/argument-error' &&
+      code !== 'auth/id-token-expired' &&
+      code !== 'auth/id-token-revoked' &&
+      code !== 'auth/invalid-id-token'
+    ) {
+      console.warn('Auth token verification failed:', code || 'unknown');
+    }
+    if (cookieToken) {
+      clearSessionCookie(res);
+    }
     res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
   }
 }
@@ -88,18 +144,32 @@ export function requireRole(...allowedRoles: UserRole[]) {
   };
 }
 
+function isHttpsRequest(res: Response): boolean {
+  const req = res.req;
+  if (!req) return false;
+  if (req.secure) return true;
+  const proto = req.headers['x-forwarded-proto'];
+  if (typeof proto === 'string') {
+    return proto.split(',')[0].trim().toLowerCase() === 'https';
+  }
+  return false;
+}
+
 export function setSessionCookie(res: Response, token: string) {
+  const attrs = isHttpsRequest(res)
+    ? 'Path=/; HttpOnly; Secure; SameSite=None; Partitioned'
+    : 'Path=/; HttpOnly; SameSite=Lax';
   res.setHeader(
     'Set-Cookie',
-    `etoda_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}`,
+    `etoda_session=${encodeURIComponent(token)}; ${attrs}; Max-Age=${7 * 24 * 60 * 60}`,
   );
 }
 
 export function clearSessionCookie(res: Response) {
-  res.setHeader(
-    'Set-Cookie',
-    'etoda_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0',
-  );
+  const attrs = isHttpsRequest(res)
+    ? 'Path=/; HttpOnly; Secure; SameSite=None; Partitioned'
+    : 'Path=/; HttpOnly; SameSite=Lax';
+  res.setHeader('Set-Cookie', `etoda_session=; ${attrs}; Max-Age=0`);
 }
 
 export function parseIdParam(raw: string | string[] | undefined): number {
@@ -119,6 +189,7 @@ export function apiErrorHandler(
 ) {
   if (err instanceof ServiceError) {
     res.status(err.status).json({
+      ...(err.details || {}),
       error: err.message,
       fieldErrors: err.fieldErrors,
     });

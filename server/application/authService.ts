@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getOrCreateFirebaseUser } from '../../src/db/users.ts';
+import { adminAuth } from '../../src/lib/firebase-admin.ts';
 import { BookingStatus, DriverAvailability, UserRole } from '../domain/enums.ts';
 import type {
   DispatcherProfile,
@@ -10,10 +11,13 @@ import type {
 } from '../domain/types.ts';
 import { persistence } from '../infrastructure/database.ts';
 import { hashPassword, verifyPassword } from '../infrastructure/password.ts';
+import {
+  formatVerifiedPhoneNumber,
+  normalizePhMobileNumber,
+} from '../infrastructure/phoneNumber.ts';
 
 const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  crypto.createHash('sha256').update(process.cwd() + '_etoda_bulan_secret').digest('hex');
+  process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -36,11 +40,18 @@ export interface AuthSessionResult {
 export class ServiceError extends Error {
   status: number;
   fieldErrors?: Record<string, string>;
+  details?: Record<string, unknown>;
 
-  constructor(status: number, message: string, fieldErrors?: Record<string, string>) {
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors?: Record<string, string>,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.details = details;
   }
 }
 
@@ -50,6 +61,9 @@ function toPublicUser(user: User): PublicUser {
     fullName: user.fullName,
     email: user.email,
     role: user.role,
+    contactNumber: user.contactNumber ?? null,
+    phoneVerified: Boolean(user.phoneVerified),
+    emailVerified: Boolean(user.emailVerified),
     profilePictureUrl: user.profilePictureUrl ?? null,
     createdAt: user.createdAt,
   };
@@ -94,7 +108,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
 }
 
 export const authService = {
-  async register(input: {
+  async validateRegistration(input: {
     fullName?: string;
     email?: string;
     password?: string;
@@ -105,7 +119,7 @@ export const authService = {
     dispatcherCode?: string;
     assignedTerminal?: string;
     contactNumber?: string;
-  }): Promise<AuthSessionResult> {
+  }) {
     const fieldErrors: Record<string, string> = {};
     const fullName = (input.fullName || '').trim();
     const email = (input.email || '').trim().toLowerCase();
@@ -134,7 +148,10 @@ export const authService = {
     const licenseNumber = (input.licenseNumber || '').trim();
     const dispatcherCode = (input.dispatcherCode || '').trim();
     const assignedTerminal = (input.assignedTerminal || '').trim();
-    const contactNumber = (input.contactNumber || '').replace(/[\s-]/g, '');
+    const rawContact = (input.contactNumber || '').trim();
+    const normalizedContactNumber = rawContact
+      ? normalizePhMobileNumber(rawContact)
+      : null;
 
     if (role === UserRole.STUDENT) {
       if (studentNumber.length < 3) {
@@ -144,11 +161,19 @@ export const authService = {
       if (pickupAddress.length < 4) {
         fieldErrors.pickupAddress = 'Default pickup / boarding address is required.';
       }
+      if (rawContact && !normalizedContactNumber) {
+        fieldErrors.contactNumber =
+          'Enter a valid PH mobile number (e.g. 09171234567).';
+      }
     }
 
     if (role === UserRole.DRIVER) {
       if (licenseNumber.length < 5) {
         fieldErrors.licenseNumber = 'Driver license number is required.';
+      }
+      if (rawContact && !normalizedContactNumber) {
+        fieldErrors.contactNumber =
+          'Enter a valid PH mobile number (e.g. 09171234567).';
       }
     }
 
@@ -161,7 +186,7 @@ export const authService = {
         fieldErrors.assignedTerminal =
           'Assigned TODA terminal / station is required (e.g. SorSU Bulan Main Gate).';
       }
-      if (!/^(\+?63|0)9\d{9}$/.test(contactNumber)) {
+      if (!normalizedContactNumber) {
         fieldErrors.contactNumber =
           'Enter a valid PH mobile number (e.g. 09171234567).';
       }
@@ -175,11 +200,59 @@ export const authService = {
       );
     }
 
+    return {
+      fullName,
+      email,
+      password,
+      role,
+      studentNumber,
+      pickupAddress,
+      licenseNumber,
+      dispatcherCode,
+      assignedTerminal,
+      normalizedContactNumber,
+    };
+  },
+
+  async register(input: {
+    fullName?: string;
+    email?: string;
+    password?: string;
+    role?: UserRole;
+    studentNumber?: string;
+    pickupAddress?: string;
+    licenseNumber?: string;
+    dispatcherCode?: string;
+    assignedTerminal?: string;
+    contactNumber?: string;
+    firebaseUid?: string;
+    firebaseEmailVerified?: boolean;
+  }): Promise<AuthSessionResult> {
+    const {
+      fullName,
+      email,
+      password,
+      role,
+      studentNumber,
+      pickupAddress,
+      licenseNumber,
+      dispatcherCode,
+      assignedTerminal,
+      normalizedContactNumber,
+    } = await this.validateRegistration(input);
+
+    const isFirebaseLinked = Boolean(input.firebaseUid);
+    const isEmailVerified = isFirebaseLinked ? Boolean(input.firebaseEmailVerified) : false;
+
     const user = await persistence.createUser({
+      uid: input.firebaseUid,
       fullName,
       email,
       passwordHash: hashPassword(password),
       role,
+      contactNumber: normalizedContactNumber,
+      phoneVerified: false,
+      emailVerified: isEmailVerified,
       createdAt: new Date().toISOString(),
     });
 
@@ -204,7 +277,7 @@ export const authService = {
         userId: user.id,
         dispatcherCode,
         assignedTerminal,
-        contactNumber,
+        contactNumber: normalizedContactNumber!,
       });
     }
 
@@ -214,12 +287,18 @@ export const authService = {
       exp: Date.now() + SESSION_TTL_MS,
     });
 
+    const loginAllowed = !isFirebaseLinked || isEmailVerified;
+
     return {
-      token,
+      token: loginAllowed ? token : '',
       user: toPublicUser(user),
       studentProfile,
       driver,
       dispatcherProfile,
+      loginAllowed,
+      message: loginAllowed
+        ? undefined
+        : `Verification email sent to ${email}. Please open your inbox and click the verification link before continuing.`,
     };
   },
 
@@ -234,9 +313,32 @@ export const authService = {
       throw new ServiceError(400, 'Email and password are required.', fieldErrors);
     }
 
-    const user = await persistence.findUserByEmail(email);
+    let user = await persistence.findUserByEmail(email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
       throw new ServiceError(401, 'Invalid email or password.');
+    }
+
+    if (!user.emailVerified) {
+      try {
+        const firebaseRecord = await adminAuth.getUserByEmail(user.email);
+        if (firebaseRecord.emailVerified) {
+          user =
+            (await persistence.updateUser(user.id, {
+              emailVerified: true,
+              uid: firebaseRecord.uid,
+            })) || user;
+        } else {
+          throw new ServiceError(
+            403,
+            `Please verify your email address (${user.email}) first. Check your inbox for the verification link.`,
+            undefined,
+            { verificationRequired: true, email: user.email },
+          );
+        }
+      } catch (err) {
+        if (err instanceof ServiceError) throw err;
+        // Seeded/local accounts without a Firebase Auth user continue to work normally.
+      }
     }
 
     const token = signToken({
@@ -260,10 +362,60 @@ export const authService = {
     };
   },
 
+  async verifyFirebaseEmailForUser(input: {
+    uid: string;
+    email: string;
+    emailVerified: boolean;
+  }): Promise<AuthSessionResult> {
+    if (!input.emailVerified) {
+      throw new ServiceError(
+        400,
+        'Your email address is not verified yet. Please click the verification link sent to your inbox first.',
+      );
+    }
+
+    const normalizedEmail = input.email.trim().toLowerCase();
+    let user =
+      (await persistence.findUserByUid(input.uid)) ||
+      (normalizedEmail ? await persistence.findUserByEmail(normalizedEmail) : undefined);
+
+    if (!user) {
+      throw new ServiceError(404, 'Account not found. Please register first.');
+    }
+
+    user =
+      (await persistence.updateUser(user.id, {
+        uid: input.uid,
+        emailVerified: true,
+      })) || user;
+
+    const token = signToken({
+      userId: user.id,
+      role: user.role,
+      exp: Date.now() + SESSION_TTL_MS,
+    });
+
+    const [studentProfile, driver, dispatcherProfile] = await Promise.all([
+      persistence.findStudentProfileByUserId(user.id),
+      persistence.findDriverByUserId(user.id),
+      persistence.findDispatcherProfileByUserId(user.id),
+    ]);
+
+    return {
+      token,
+      user: toPublicUser(user),
+      studentProfile: studentProfile || null,
+      driver: driver || null,
+      dispatcherProfile: dispatcherProfile || null,
+      loginAllowed: true,
+    };
+  },
+
   async loginWithFirebase(input: {
     uid: string;
     email: string;
     fullName?: string;
+    emailVerified?: boolean;
     preferredRole?: UserRole;
   }): Promise<AuthSessionResult> {
     await persistence.ensureSeeded();
@@ -271,6 +423,7 @@ export const authService = {
       uid: input.uid,
       email: input.email,
       fullName: input.fullName,
+      emailVerified: input.emailVerified,
       preferredRole:
         input.preferredRole === UserRole.DISPATCHER
           ? 'DISPATCHER'
@@ -299,6 +452,9 @@ export const authService = {
         fullName: dbUser.fullName,
         email: dbUser.email,
         role,
+        contactNumber: dbUser.contactNumber ?? null,
+        phoneVerified: Boolean(dbUser.phoneVerified),
+        emailVerified: Boolean(dbUser.emailVerified),
         profilePictureUrl: dbUser.profilePictureUrl ?? null,
         createdAt: dbUser.createdAt,
       },
@@ -306,6 +462,150 @@ export const authService = {
       driver: driver || null,
       dispatcherProfile: dispatcherProfile || null,
     };
+  },
+
+  async loginWithFirebasePhone(input: {
+    uid: string;
+    phoneNumber: string;
+    email?: string;
+    fullName?: string;
+    preferredRole?: UserRole;
+  }): Promise<AuthSessionResult> {
+    await persistence.ensureSeeded();
+    const formattedPhone = formatVerifiedPhoneNumber(input.phoneNumber);
+    if (!formattedPhone) {
+      throw new ServiceError(400, 'Verified Firebase phone number is required.');
+    }
+
+    let user =
+      (await persistence.findUserByUid(input.uid)) ||
+      (await persistence.findUserByContactNumber(formattedPhone)) ||
+      (await persistence.findUserByContactNumber(input.phoneNumber.trim()));
+
+    if (user) {
+      if (!user.phoneVerified || user.contactNumber !== formattedPhone) {
+        user =
+          (await persistence.updateUser(user.id, {
+            contactNumber: formattedPhone,
+            phoneVerified: true,
+          })) || user;
+      }
+    } else {
+      const role: UserRole =
+        input.preferredRole === UserRole.DISPATCHER
+          ? UserRole.DISPATCHER
+          : input.preferredRole === UserRole.DRIVER
+          ? UserRole.DRIVER
+          : UserRole.STUDENT;
+
+      const cleanDigits = formattedPhone.replace(/\D/g, '');
+      const fallbackEmail =
+        (input.email || '').trim().toLowerCase() ||
+        `phone-${cleanDigits || input.uid.slice(0, 10)}@phone.etoda.local`;
+      const existingByEmail = await persistence.findUserByEmail(fallbackEmail);
+      const uniqueEmail = existingByEmail
+        ? `phone-${input.uid.slice(0, 12)}@phone.etoda.local`
+        : fallbackEmail;
+
+      const displayName =
+        (input.fullName || '').trim() || `Commuter ${formattedPhone.slice(-4)}`;
+
+      user = await persistence.createUser({
+        uid: input.uid,
+        fullName: displayName,
+        email: uniqueEmail,
+        passwordHash: crypto.randomBytes(24).toString('hex'),
+        role,
+        contactNumber: formattedPhone,
+        phoneVerified: true,
+        emailVerified: false,
+        createdAt: new Date().toISOString(),
+      });
+
+      if (role === UserRole.STUDENT) {
+        await persistence.createStudentProfile({
+          userId: user.id,
+          studentNumber: `SSU-${String(user.id).padStart(4, '0')}`,
+          pickupAddress: 'SorSU Bulan Campus',
+        });
+      } else if (role === UserRole.DRIVER) {
+        await persistence.createDriver({
+          userId: user.id,
+          licenseNumber: `D04-${String(user.id).padStart(6, '0')}`,
+          availability: DriverAvailability.AVAILABLE,
+        });
+      } else if (role === UserRole.DISPATCHER) {
+        await persistence.createDispatcherProfile({
+          userId: user.id,
+          dispatcherCode: `DISP-${String(user.id).padStart(4, '0')}`,
+          assignedTerminal: 'SorSU Bulan Main Gate Terminal',
+          contactNumber: normalizePhMobileNumber(formattedPhone) || formattedPhone,
+        });
+      }
+    }
+
+    const token = signToken({
+      userId: user.id,
+      role: user.role,
+      exp: Date.now() + SESSION_TTL_MS,
+    });
+
+    const [studentProfile, driver, dispatcherProfile] = await Promise.all([
+      persistence.findStudentProfileByUserId(user.id),
+      persistence.findDriverByUserId(user.id),
+      persistence.findDispatcherProfileByUserId(user.id),
+    ]);
+
+    return {
+      token,
+      user: toPublicUser(user),
+      studentProfile: studentProfile || null,
+      driver: driver || null,
+      dispatcherProfile: dispatcherProfile || null,
+    };
+  },
+
+  async verifyFirebasePhoneForUser(
+    userId: number,
+    phoneNumber: string,
+  ): Promise<Omit<AuthSessionResult, 'token'>> {
+    const user = await persistence.findUserById(userId);
+    if (!user) {
+      throw new ServiceError(404, 'Account not found.');
+    }
+
+    const formattedPhone = formatVerifiedPhoneNumber(phoneNumber);
+    if (!formattedPhone) {
+      throw new ServiceError(400, 'Verified Firebase phone number is required.');
+    }
+
+    const existingOwner = await persistence.findUserByContactNumber(formattedPhone);
+    if (existingOwner && existingOwner.id !== userId && existingOwner.phoneVerified) {
+      throw new ServiceError(
+        409,
+        'This mobile number is already verified on another e-TODA account.',
+      );
+    }
+
+    await persistence.updateUser(userId, {
+      contactNumber: formattedPhone,
+      phoneVerified: true,
+    });
+
+    if (user.role === UserRole.DISPATCHER) {
+      const normalizedPh = normalizePhMobileNumber(formattedPhone);
+      if (normalizedPh) {
+        await persistence.updateDispatcherProfile(userId, {
+          contactNumber: normalizedPh,
+        });
+      }
+    }
+
+    const context = await this.getSessionContext(userId);
+    if (!context) {
+      throw new ServiceError(404, 'Account not found.');
+    }
+    return context;
   },
 
   async getSessionContext(
@@ -445,9 +745,13 @@ export const authService = {
         input.assignedTerminal !== undefined
           ? input.assignedTerminal.trim()
           : existingDispatcher?.assignedTerminal || '';
+      const normalizedInputContact =
+        input.contactNumber !== undefined
+          ? normalizePhMobileNumber(input.contactNumber)
+          : null;
       const contactNumber =
         input.contactNumber !== undefined
-          ? input.contactNumber.replace(/[\s-]/g, '')
+          ? normalizedInputContact || input.contactNumber.replace(/[\s()-]/g, '')
           : existingDispatcher?.contactNumber || '';
 
       if (dispatcherCode.length < 3) {
@@ -456,7 +760,11 @@ export const authService = {
       if (assignedTerminal.length < 3) {
         fieldErrors.assignedTerminal = 'Assigned terminal / station is required.';
       }
-      if (!/^(\+?63|0)9\d{9}$/.test(contactNumber)) {
+      if (
+        input.contactNumber !== undefined
+          ? !normalizedInputContact
+          : !/^(\+?63|0)9\d{9}$/.test(contactNumber)
+      ) {
         fieldErrors.contactNumber = 'Enter a valid PH mobile number (e.g. 09171234567).';
       }
 
@@ -464,8 +772,16 @@ export const authService = {
         throw new ServiceError(400, 'Please correct the highlighted profile fields.', fieldErrors);
       }
 
-      if (Object.keys(userPatch).length > 0) {
-        await persistence.updateUser(userId, userPatch);
+      const dispatcherUserPatch: Partial<
+        Pick<User, 'fullName' | 'profilePictureUrl' | 'contactNumber' | 'phoneVerified'>
+      > = { ...userPatch };
+      if (input.contactNumber !== undefined && contactNumber !== user.contactNumber) {
+        dispatcherUserPatch.contactNumber = contactNumber;
+        dispatcherUserPatch.phoneVerified = false;
+      }
+
+      if (Object.keys(dispatcherUserPatch).length > 0) {
+        await persistence.updateUser(userId, dispatcherUserPatch);
       }
       if (existingDispatcher) {
         await persistence.updateDispatcherProfile(userId, {

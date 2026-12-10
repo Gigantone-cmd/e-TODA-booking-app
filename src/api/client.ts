@@ -10,6 +10,8 @@ import type {
   InAppNotification,
   PaymentMethod,
   PaymentStatus,
+  SosAlertView,
+  SosEmergencyType,
   UserRecordView,
   UserRole,
 } from '../types/etoda';
@@ -23,20 +25,30 @@ export function setAuthToken(token: string | null) {
 export class ApiClientError extends Error {
   status: number;
   fieldErrors?: Record<string, string>;
+  verificationRequired?: boolean;
+  email?: string;
 
-  constructor(status: number, message: string, fieldErrors?: Record<string, string>) {
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors?: Record<string, string>,
+    extras?: { verificationRequired?: boolean; email?: string },
+  ) {
     super(message);
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.verificationRequired = extras?.verificationRequired;
+    this.email = extras?.email;
   }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (inMemoryToken) {
+  if (inMemoryToken && !headers.Authorization) {
     headers.Authorization = `Bearer ${inMemoryToken}`;
   }
 
@@ -52,6 +64,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       response.status,
       data.error || 'Request failed.',
       data.fieldErrors,
+      {
+        verificationRequired: Boolean(data.verificationRequired),
+        email: typeof data.email === 'string' ? data.email : undefined,
+      },
     );
   }
   return data as T;
@@ -96,7 +112,7 @@ export const api = {
     return res;
   },
 
-  async register(payload: {
+  async validateRegistration(payload: {
     fullName: string;
     email: string;
     password: string;
@@ -107,10 +123,34 @@ export const api = {
     dispatcherCode?: string;
     assignedTerminal?: string;
     contactNumber?: string;
-  }): Promise<AuthSession> {
-    const res = await request<AuthSession>('/api/auth/register', {
+  }): Promise<void> {
+    await request<{ valid: boolean }>('/api/auth/register/validate', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  async register(
+    payload: {
+      fullName: string;
+      email: string;
+      password: string;
+      role: UserRole;
+      studentNumber?: string;
+      pickupAddress?: string;
+      licenseNumber?: string;
+      dispatcherCode?: string;
+      assignedTerminal?: string;
+      contactNumber?: string;
+    },
+    firebaseIdToken: string,
+  ): Promise<AuthSession> {
+    const res = await request<AuthSession>('/api/auth/register', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${firebaseIdToken}`,
+      },
+      body: JSON.stringify({ ...payload, firebaseIdToken }),
     });
     if (res.token && res.loginAllowed !== false) {
       setAuthToken(res.token);
@@ -118,8 +158,19 @@ export const api = {
     return res;
   },
 
+  async verifyFirebaseEmail(firebaseIdToken: string): Promise<AuthSession> {
+    const res = await request<AuthSession>('/api/auth/email/verify-firebase', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${firebaseIdToken}`,
+      },
+      body: JSON.stringify({ firebaseIdToken }),
+    });
+    if (res.token) setAuthToken(res.token);
+    return res;
+  },
+
   async loginWithGoogle(idToken: string, role?: UserRole): Promise<AuthSession> {
-    setAuthToken(idToken);
     const res = await request<AuthSession>('/api/auth/google', {
       method: 'POST',
       headers: {
@@ -129,6 +180,31 @@ export const api = {
     });
     if (res.token) setAuthToken(res.token);
     return res;
+  },
+
+  async loginWithFirebasePhone(
+    idToken: string,
+    payload?: { role?: UserRole; fullName?: string },
+  ): Promise<AuthSession> {
+    const res = await request<AuthSession>('/api/auth/phone-login', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        role: payload?.role,
+        fullName: payload?.fullName,
+      }),
+    });
+    if (res.token) setAuthToken(res.token);
+    return res;
+  },
+
+  async verifyFirebasePhone(firebaseIdToken: string): Promise<AuthSession> {
+    return request<AuthSession>('/api/auth/phone/verify-firebase', {
+      method: 'POST',
+      body: JSON.stringify({ firebaseIdToken }),
+    });
   },
 
   async logout(): Promise<void> {
@@ -464,6 +540,42 @@ export const api = {
       method: 'POST',
     });
     return res.updatedCount;
+  },
+
+  async listSosAlerts(): Promise<SosAlertView[]> {
+    const res = await request<{ alerts: SosAlertView[] }>('/api/sos');
+    return res.alerts;
+  },
+
+  async triggerSosAlert(payload: {
+    emergencyType: SosEmergencyType;
+    locationLabel: string;
+    bookingId?: number | null;
+    latitude?: string | null;
+    longitude?: string | null;
+    details?: string;
+  }): Promise<SosAlertView> {
+    const res = await request<{ alert: SosAlertView }>('/api/sos', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return res.alert;
+  },
+
+  async acknowledgeSosAlert(alertId: number): Promise<SosAlertView> {
+    const res = await request<{ alert: SosAlertView }>(
+      `/api/sos/${alertId}/acknowledge`,
+      { method: 'POST' },
+    );
+    return res.alert;
+  },
+
+  async resolveSosAlert(alertId: number, resolutionNote?: string): Promise<SosAlertView> {
+    const res = await request<{ alert: SosAlertView }>(`/api/sos/${alertId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({ resolutionNote }),
+    });
+    return res.alert;
   },
 };
 

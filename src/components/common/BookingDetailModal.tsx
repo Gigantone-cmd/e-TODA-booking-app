@@ -90,21 +90,21 @@ export function BookingDetailModal({
     Boolean(onRecordPayment);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 dark:bg-black/65">
       <div
-        className="w-full max-w-lg bg-white border border-zinc-200 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
         role="dialog"
         aria-label={`Booking details ${booking.referenceCode}`}
       >
-        <div className="px-4 sm:px-6 py-4 border-b border-zinc-200 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-4 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 flex-wrap min-w-0">
-            <span className="font-mono text-sm font-bold text-zinc-900 tabular-nums">
+            <span className="font-mono text-sm font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
               {booking.referenceCode}
             </span>
             <BookingStatusText status={booking.status} />
             {booking.isArchived && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600">
-                <Archive className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                <Archive className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
                 <span>Archived</span>
               </span>
             )}
@@ -112,7 +112,7 @@ export function BookingDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-md transition-colors shrink-0"
+            className="p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md transition-colors shrink-0"
             aria-label="Close booking details"
           >
             <X className="w-4 h-4" />
@@ -123,40 +123,42 @@ export function BookingDetailModal({
           <div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <div className="text-xs text-zinc-500">Pickup Point</div>
-                <div className="mt-1 font-semibold text-zinc-900">
+                <div className="text-xs text-zinc-500 dark:text-zinc-400">Pickup Point</div>
+                <div className="mt-1 font-semibold text-zinc-900 dark:text-zinc-100">
                   {booking.pickupPoint}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-zinc-500">Destination</div>
-                <div className="mt-1 font-semibold text-zinc-900">
+                <div className="text-xs text-zinc-500 dark:text-zinc-400">Destination</div>
+                <div className="mt-1 font-semibold text-zinc-900 dark:text-zinc-100">
                   {booking.destination}
                 </div>
               </div>
             </div>
             {booking.notes && (
-              <div className="mt-2.5 text-xs text-zinc-600">
-                <span className="font-medium text-zinc-700">Ride Instructions:</span>{' '}
+              <div className="mt-2.5 text-xs text-zinc-600 dark:text-zinc-400">
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                  Ride Instructions:
+                </span>{' '}
                 {booking.notes}
               </div>
             )}
             <div
               className={`mt-3 p-3 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs ${
                 booking.status === 'IN_PROGRESS'
-                  ? 'bg-teal-50/70 border-teal-200 text-teal-900'
-                  : 'bg-zinc-50 border-zinc-200 text-zinc-800'
+                  ? 'bg-teal-50/70 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200'
+                  : 'bg-zinc-50 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200'
               }`}
             >
               <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums">
-                <Clock className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                <Clock className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
                 <span>
                   {booking.status === 'IN_PROGRESS'
                     ? `Estimated Time Remaining: ${travelEta.remainingMinutes} min`
                     : `Estimated Travel Time: ${travelEta.estimatedMinutes} min`}
                 </span>
               </span>
-              <span className="font-mono text-[11px] text-zinc-600 tabular-nums">
+              <span className="font-mono text-[11px] text-zinc-600 dark:text-zinc-400 tabular-nums">
                 {booking.status === 'IN_PROGRESS'
                   ? `Out of ${travelEta.estimatedMinutes} min total · ~${travelEta.distanceKm.toFixed(1)} km`
                   : `~${travelEta.distanceKm.toFixed(1)} km · Bulan tricycle pace`}
@@ -164,26 +166,28 @@ export function BookingDetailModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-zinc-100 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-zinc-100 dark:border-zinc-800 text-xs">
             <div>
-              <div className="text-zinc-500">Student / Boarder</div>
-              <div className="mt-1 font-medium text-zinc-900">{booking.studentName}</div>
-              <div className="font-mono text-zinc-500 mt-0.5 tabular-nums">
+              <div className="text-zinc-500 dark:text-zinc-400">Student / Boarder</div>
+              <div className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">
+                {booking.studentName}
+              </div>
+              <div className="font-mono text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
                 {booking.studentNumber} · {booking.contactNumber}
               </div>
             </div>
             <div>
-              <div className="text-zinc-500">Assigned Driver</div>
-              <div className="mt-1 font-medium text-zinc-900">
+              <div className="text-zinc-500 dark:text-zinc-400">Assigned Driver</div>
+              <div className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">
                 {booking.driverName || 'Not yet assigned'}
               </div>
               {booking.driverLicenseNumber && (
-                <div className="font-mono text-zinc-500 mt-0.5">
+                <div className="font-mono text-zinc-500 dark:text-zinc-400 mt-0.5">
                   {booking.driverLicenseNumber}
                 </div>
               )}
               {booking.driverName && booking.driverAverageRating !== null && (
-                <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 tabular-nums">
+                <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 tabular-nums">
                   <Star
                     className="w-3 h-3 fill-amber-500 text-amber-500"
                     aria-hidden="true"
@@ -197,50 +201,52 @@ export function BookingDetailModal({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-zinc-100">
-            <div className="text-xs font-medium text-zinc-700 mb-3">
+          <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-3">
               Trip Lifecycle Timestamps
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Submitted</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Submitted</div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.createdAt)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Scheduled Pickup</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Scheduled Pickup</div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.scheduledAt)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Driver at Pickup</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Driver at Pickup</div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.trip?.driverArrivedAt)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Trip Started</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Trip Started</div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.trip?.startedAt)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Driver Marked Drop-off</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Driver Marked Drop-off</div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.trip?.driverDroppedOffAt)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Trip Completed</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Trip Completed</div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.trip?.completedAt)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg col-span-2 sm:col-span-3">
-                <div className="text-zinc-500">Commuter Confirmed Safe Drop-off</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg col-span-2 sm:col-span-3">
+                <div className="text-zinc-500 dark:text-zinc-400">
+                  Commuter Confirmed Safe Drop-off
+                </div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.trip?.arrivedConfirmedAt)}
                 </div>
               </div>
@@ -248,7 +254,7 @@ export function BookingDetailModal({
             {booking.status === 'IN_PROGRESS' &&
               booking.trip?.driverDroppedOffAt &&
               !booking.trip?.dropoffIssueNote && (
-                <div className="mt-3 p-3 bg-teal-50 border border-teal-200 rounded-lg text-xs text-teal-900">
+                <div className="mt-3 p-3 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 rounded-lg text-xs text-teal-900 dark:text-teal-200">
                   <div className="font-semibold">
                     Driver Marked Drop-off — Awaiting Commuter Confirmation
                   </div>
@@ -260,11 +266,11 @@ export function BookingDetailModal({
                 </div>
               )}
             {booking.trip?.dropoffIssueNote && (
-              <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+              <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-lg text-xs text-amber-900 dark:text-amber-200">
                 <div className="font-semibold">Drop-off Discrepancy Reported</div>
                 <p className="mt-1 leading-relaxed">{booking.trip.dropoffIssueNote}</p>
                 {booking.trip.dropoffIssueReportedAt && (
-                  <div className="mt-1 text-[11px] text-amber-700 tabular-nums">
+                  <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300 tabular-nums">
                     Reported {formatDateTime(booking.trip.dropoffIssueReportedAt)}
                   </div>
                 )}
@@ -274,12 +280,12 @@ export function BookingDetailModal({
               booking.trip?.actualSpeedKmh !== undefined) ||
             (booking.trip?.averageSpeedKmh !== null &&
               booking.trip?.averageSpeedKmh !== undefined) ? (
-              <div className="mt-3 p-3 bg-zinc-50 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700">
-                  <Gauge className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+              <div className="mt-3 p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700 dark:text-zinc-300">
+                  <Gauge className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
                   <span>Actual Trip Speed</span>
                 </span>
-                <span className="font-mono font-semibold text-zinc-900 tabular-nums">
+                <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {booking.trip?.actualSpeedKmh ?? booking.trip?.averageSpeedKmh} km/h
                   {booking.trip?.averageSpeedKmh !== null &&
                   booking.trip?.averageSpeedKmh !== undefined
@@ -290,9 +296,9 @@ export function BookingDetailModal({
             ) : null}
           </div>
 
-          <div className="pt-4 border-t border-zinc-100">
+          <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-medium text-zinc-700">
+              <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 Commuter Fare &amp; Payment
               </span>
               <PaymentStatusText
@@ -301,49 +307,51 @@ export function BookingDetailModal({
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Fare Amount</div>
-                <div className="mt-0.5 font-mono font-semibold text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Fare Amount</div>
+                <div className="mt-0.5 font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatCurrencyPeso(booking.fareAmount)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Method</div>
-                <div className="mt-0.5 font-medium text-zinc-900">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Method</div>
+                <div className="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">
                   {formatPaymentMethod(booking.paymentMethod)}
                 </div>
               </div>
-              <div className="p-3 bg-zinc-50 rounded-lg">
-                <div className="text-zinc-500">Paid At</div>
-                <div className="mt-0.5 font-mono text-zinc-900 tabular-nums">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 rounded-lg">
+                <div className="text-zinc-500 dark:text-zinc-400">Paid At</div>
+                <div className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.paidAt)}
                 </div>
               </div>
             </div>
             {booking.paymentReference && (
-              <div className="mt-2 text-xs text-zinc-600">
-                <span className="font-medium text-zinc-700">Reference / Note:</span>{' '}
+              <div className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                  Reference / Note:
+                </span>{' '}
                 <span className="font-mono">{booking.paymentReference}</span>
               </div>
             )}
           </div>
 
           {booking.review && (
-            <div className="pt-4 border-t border-zinc-100">
+            <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-medium text-zinc-700">
+                <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Student Driver Review
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 tabular-nums">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 tabular-nums">
                   <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" aria-hidden="true" />
                   <span>{booking.review.rating}/5</span>
                 </span>
               </div>
-              <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-lg text-xs text-zinc-700">
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200 dark:border-zinc-700 rounded-lg text-xs text-zinc-700 dark:text-zinc-300">
                 <p className="leading-relaxed">
                   {booking.review.comment || 'No written comment provided.'}
                 </p>
-                <div className="mt-1.5 text-[11px] text-zinc-500 tabular-nums">
+                <div className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
                   Reviewed by {booking.review.studentName} ·{' '}
                   {formatDateTime(booking.review.createdAt)}
                 </div>
@@ -352,17 +360,17 @@ export function BookingDetailModal({
           )}
 
           {booking.isArchived && (
-            <div className="pt-4 border-t border-zinc-100 text-xs flex flex-wrap items-center justify-between gap-2 sm:gap-4 text-zinc-600">
+            <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 text-xs flex flex-wrap items-center justify-between gap-2 sm:gap-4 text-zinc-600 dark:text-zinc-400">
               <div>
-                <span className="text-zinc-500">Archived on </span>
-                <span className="font-mono text-zinc-900 tabular-nums">
+                <span className="text-zinc-500 dark:text-zinc-400">Archived on </span>
+                <span className="font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
                   {formatDateTime(booking.archivedAt)}
                 </span>
               </div>
               {booking.archivedByName && (
                 <div>
-                  <span className="text-zinc-500">By </span>
-                  <span className="font-medium text-zinc-900">
+                  <span className="text-zinc-500 dark:text-zinc-400">By </span>
+                  <span className="font-medium text-zinc-900 dark:text-zinc-100">
                     {booking.archivedByName}
                   </span>
                 </div>
@@ -371,16 +379,16 @@ export function BookingDetailModal({
           )}
         </div>
 
-        <div className="px-4 sm:px-6 py-3.5 bg-zinc-50 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 bg-zinc-50 dark:bg-zinc-800/60 border-t border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             {canArchive && !booking.isArchived && onArchive && (
               <button
                 type="button"
                 disabled={archiving}
                 onClick={() => onArchive(booking)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-100 rounded-lg transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors disabled:opacity-60"
               >
-                <Archive className="w-3.5 h-3.5 text-zinc-600" aria-hidden="true" />
+                <Archive className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
                 <span>{archiving ? 'Archiving...' : 'Archive'}</span>
               </button>
             )}
@@ -389,7 +397,7 @@ export function BookingDetailModal({
                 type="button"
                 disabled={archiving}
                 onClick={() => onUnarchive(booking)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-ssu-maroon-700 bg-white border border-ssu-maroon-200 hover:bg-ssu-maroon-50 rounded-lg transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-ssu-maroon-700 dark:text-rose-300 bg-white dark:bg-zinc-900 border border-ssu-maroon-200 dark:border-rose-800 hover:bg-ssu-maroon-50 dark:hover:bg-ssu-maroon-950/60 rounded-lg transition-colors disabled:opacity-60"
               >
                 <ArchiveRestore className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{archiving ? 'Restoring...' : 'Restore'}</span>
@@ -445,7 +453,7 @@ export function BookingDetailModal({
               <button
                 type="button"
                 onClick={() => onDelete(booking)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300 bg-white dark:bg-zinc-900 border border-red-200 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Delete</span>
@@ -455,7 +463,7 @@ export function BookingDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-100 rounded-lg transition-colors"
+            className="px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
           >
             Close
           </button>

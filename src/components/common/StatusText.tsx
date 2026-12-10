@@ -45,32 +45,32 @@ const BOOKING_STATUS_META: Record<
 > = {
   PENDING: {
     label: 'Pending',
-    colorClass: 'text-amber-700',
+    colorClass: 'text-amber-700 dark:text-amber-400',
     Icon: Clock,
   },
   ASSIGNED: {
     label: 'Assigned',
-    colorClass: 'text-ssu-maroon-700',
+    colorClass: 'text-ssu-maroon-700 dark:text-rose-400',
     Icon: UserCheck,
   },
   IN_PROGRESS: {
     label: 'In Progress',
-    colorClass: 'text-teal-700',
+    colorClass: 'text-teal-700 dark:text-teal-400',
     Icon: Navigation,
   },
   COMPLETED: {
     label: 'Completed',
-    colorClass: 'text-emerald-700',
+    colorClass: 'text-emerald-700 dark:text-emerald-400',
     Icon: CheckCircle2,
   },
   CANCELLED: {
     label: 'Cancelled',
-    colorClass: 'text-zinc-500',
+    colorClass: 'text-zinc-500 dark:text-zinc-400',
     Icon: XCircle,
   },
   REJECTED: {
     label: 'Rejected',
-    colorClass: 'text-red-700',
+    colorClass: 'text-red-700 dark:text-red-400',
     Icon: Ban,
   },
 };
@@ -91,7 +91,9 @@ export function AvailabilityText({ availability }: { availability: DriverAvailab
   return (
     <span
       className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${
-        isAvailable ? 'text-emerald-700' : 'text-zinc-500'
+        isAvailable
+          ? 'text-emerald-700 dark:text-emerald-400'
+          : 'text-zinc-500 dark:text-zinc-400'
       }`}
     >
       {isAvailable ? (
@@ -129,7 +131,9 @@ export function PaymentStatusText({
   return (
     <span
       className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${
-        isPaid ? 'text-emerald-700' : 'text-amber-700'
+        isPaid
+          ? 'text-emerald-700 dark:text-emerald-400'
+          : 'text-amber-700 dark:text-amber-400'
       }`}
     >
       {isPaid ? (

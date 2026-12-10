@@ -44,7 +44,8 @@ export function PaymentModal({
   if (!booking) return null;
 
   const canRevertToUnpaid = actorRole === 'DISPATCHER' || actorRole === 'DRIVER';
-  const canEditFare = actorRole === 'DISPATCHER' || actorRole === 'DRIVER' || booking.status === 'PENDING';
+  const canEditFare =
+    actorRole === 'DISPATCHER' || actorRole === 'DRIVER' || booking.status === 'PENDING';
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -74,25 +75,25 @@ export function PaymentModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-zinc-900/40">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-zinc-900/40 dark:bg-black/65">
       <div
-        className="w-full max-w-md bg-white border border-zinc-200 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
         role="dialog"
         aria-label={`Record payment for ${booking.referenceCode}`}
       >
-        <div className="px-4 sm:px-6 py-4 border-b border-zinc-200 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-4 sm:px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-zinc-900 truncate">
+            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 truncate">
               Commuter Payment — {booking.referenceCode}
             </h3>
-            <p className="text-xs text-zinc-500 mt-0.5 truncate">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
               {booking.pickupPoint} → {booking.destination}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-md transition-colors shrink-0"
+            className="p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md transition-colors shrink-0"
             aria-label="Close payment modal"
           >
             <X className="w-4 h-4" />
@@ -103,7 +104,7 @@ export function PaymentModal({
           {error && (
             <div
               role="alert"
-              className="p-3 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg"
+              className="p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-lg"
             >
               {error}
             </div>
@@ -112,12 +113,12 @@ export function PaymentModal({
           <div>
             <label
               htmlFor="modal-fare-amount"
-              className="block text-xs font-medium text-zinc-700 mb-1.5"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
             >
               Tricycle Fare (PHP)
             </label>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-500">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
                 ₱
               </span>
               <input
@@ -129,29 +130,31 @@ export function PaymentModal({
                 disabled={!canEditFare}
                 value={fareAmount}
                 onChange={(e) => setFareAmount(e.target.value)}
-                className="w-full pl-8 pr-3.5 py-2 text-sm font-mono bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 disabled:bg-zinc-100 disabled:text-zinc-600"
+                className="w-full pl-8 pr-3.5 py-2 text-sm font-mono bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 disabled:bg-zinc-100 dark:disabled:bg-zinc-800 disabled:text-zinc-600 dark:disabled:text-zinc-400"
               />
             </div>
             {fieldErrors.fareAmount && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.fareAmount}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                {fieldErrors.fareAmount}
+              </p>
             )}
             {!canEditFare && (
-              <p className="mt-1 text-[11px] text-zinc-500">
+              <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                 Fare locked at {formatCurrencyPeso(booking.fareAmount)} after dispatch.
               </p>
             )}
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-zinc-700 mb-1.5">
+            <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
               Payment Method
             </span>
-            <div className="p-3 rounded-lg border border-ssu-maroon-700 bg-ssu-maroon-50 text-ssu-maroon-900 flex items-center justify-between gap-2">
+            <div className="p-3 rounded-lg border border-ssu-maroon-700 dark:border-rose-700 bg-ssu-maroon-50 dark:bg-ssu-maroon-950/50 text-ssu-maroon-900 dark:text-rose-200 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold">
                 <Banknote className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Cash</span>
               </div>
-              <span className="text-[11px] text-ssu-maroon-700">
+              <span className="text-[11px] text-ssu-maroon-700 dark:text-rose-300">
                 Pay driver upon pickup or drop-off
               </span>
             </div>
@@ -159,7 +162,7 @@ export function PaymentModal({
 
           {canRevertToUnpaid && (
             <div>
-              <span className="block text-xs font-medium text-zinc-700 mb-1.5">
+              <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                 Payment Status
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -168,8 +171,8 @@ export function PaymentModal({
                   onClick={() => setPaymentStatus('PAID')}
                   className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
                     paymentStatus === 'PAID'
-                      ? 'border-emerald-700 bg-emerald-50 text-emerald-800'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                      ? 'border-emerald-700 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                      : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                   }`}
                 >
                   Paid
@@ -179,8 +182,8 @@ export function PaymentModal({
                   onClick={() => setPaymentStatus('UNPAID')}
                   className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-colors ${
                     paymentStatus === 'UNPAID'
-                      ? 'border-amber-700 bg-amber-50 text-amber-800'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                      ? 'border-amber-700 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                      : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                   }`}
                 >
                   Unpaid
@@ -192,7 +195,7 @@ export function PaymentModal({
           <div>
             <label
               htmlFor="modal-payment-ref"
-              className="block text-xs font-medium text-zinc-700 mb-1.5"
+              className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
             >
               Receipt / Payment Note (Optional)
             </label>
@@ -203,10 +206,12 @@ export function PaymentModal({
               value={paymentReference}
               onChange={(e) => setPaymentReference(e.target.value)}
               placeholder="e.g. Paid exact cash to driver"
-              className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700"
+              className="w-full px-3.5 py-2 text-sm font-mono bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700"
             />
             {fieldErrors.paymentReference && (
-              <p className="mt-1 text-xs text-red-600">{fieldErrors.paymentReference}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                {fieldErrors.paymentReference}
+              </p>
             )}
           </div>
 
@@ -215,7 +220,7 @@ export function PaymentModal({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-xs font-medium text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition-colors"
+              className="px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors"
             >
               Cancel
             </button>
