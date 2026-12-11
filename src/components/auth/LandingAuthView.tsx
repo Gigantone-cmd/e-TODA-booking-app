@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, Mail, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, KeyRound, Mail, RefreshCw } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { ApiClientError, api } from '../../api/client';
 import {
@@ -42,6 +42,11 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [verifyingEmail, setVerifyingEmail] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -50,6 +55,14 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCooldown]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -86,11 +99,16 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
 
       if (session.loginAllowed === false) {
         setPendingVerificationEmail(session.user.email);
+        setOtpCode('');
+        setOtpChallengeId(session.otpChallengeId || null);
         setVerificationNotice(
           session.message ||
-            `A verification link has been sent to ${session.user.email}. Open your inbox and click the link to activate your account.`,
+            `Enter the 6-digit verification code or click the link sent to ${session.user.email} to activate your account.`,
         );
         setResendCooldown(60);
+        if (session.otpChallengeId) {
+          setOtpCooldown(60);
+        }
         return;
       }
 
@@ -100,8 +118,11 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
         if (err.verificationRequired && err.email) {
           await signInFirebaseEmailUser(err.email, password).catch(() => undefined);
           setPendingVerificationEmail(err.email);
+          setOtpCode('');
+          setOtpChallengeId(null);
+          setFieldErrors({});
           setVerificationNotice(
-            `Please verify ${err.email} using the verification link sent to your inbox before signing in.`,
+            `Please verify ${err.email} by entering your 6-digit code below (click "Send 6-Digit Code" if needed) or clicking the verification link in your inbox.`,
           );
           setError(null);
         } else {
@@ -177,10 +198,78 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
     }
   }
 
+  async function handleVerifyOtpCode(e: FormEvent) {
+    e.preventDefault();
+    if (!pendingVerificationEmail) return;
+    const cleanCode = otpCode.replace(/\D/g, '').trim();
+    if (cleanCode.length !== 6) {
+      setError('Please enter all 6 digits of your verification code.');
+      setFieldErrors({ otpCode: 'Enter a 6-digit numeric code.' });
+      return;
+    }
+
+    setError(null);
+    setFieldErrors({});
+    setVerifyingOtp(true);
+    try {
+      const session = await api.verifyEmailOtp({
+        email: pendingVerificationEmail,
+        code: cleanCode,
+        challengeId: otpChallengeId || undefined,
+      });
+      setPendingVerificationEmail(null);
+      setVerificationNotice(null);
+      setOtpCode('');
+      setOtpChallengeId(null);
+      onAuthenticated(session);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+        setFieldErrors(err.fieldErrors || {});
+      } else if (err instanceof Error && err.message) {
+        setError(err.message);
+      } else {
+        setError('Unable to verify 6-digit code right now.');
+      }
+    } finally {
+      setVerifyingOtp(false);
+    }
+  }
+
+  async function handleSendOtpCode() {
+    if (!pendingVerificationEmail || otpCooldown > 0) return;
+    setError(null);
+    setFieldErrors({});
+    setSendingOtp(true);
+    try {
+      const result = await api.sendEmailOtp(pendingVerificationEmail);
+      setOtpChallengeId(result.challengeId);
+      setOtpCode('');
+      setOtpCooldown(60);
+      setVerificationNotice(
+        `A 6-digit verification code was sent to ${pendingVerificationEmail}. Check your inbox or spam folder and enter it below.`,
+      );
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+      } else if (err instanceof Error && err.message) {
+        setError(err.message);
+      } else {
+        setError('Unable to send 6-digit code right now.');
+      }
+    } finally {
+      setSendingOtp(false);
+    }
+  }
+
   async function handleBackFromVerification() {
     await signOut(auth).catch(() => undefined);
     setPendingVerificationEmail(null);
     setVerificationNotice(null);
+    setOtpCode('');
+    setOtpChallengeId(null);
+    setOtpCooldown(0);
+    setFieldErrors({});
     setError(null);
     setMode('login');
   }
@@ -270,7 +359,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                           Verify Your Email Address
                         </h2>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                          Verification sent to{' '}
+                          Account:{' '}
                           <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                             {pendingVerificationEmail}
                           </span>
@@ -296,36 +385,99 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                       </div>
                     )}
 
-                    <ol className="text-xs text-zinc-600 dark:text-zinc-300 space-y-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 list-decimal list-inside">
-                      <li>
-                        Open the inbox for{' '}
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                          {pendingVerificationEmail}
-                        </span>{' '}
-                        (check Spam/Junk if not in Primary).
-                      </li>
-                      <li>Click the Firebase verification link inside the message.</li>
-                      <li>
-                        Return here and click{' '}
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                          I&apos;ve Verified My Email
-                        </span>{' '}
-                        to enter your portal.
-                      </li>
-                    </ol>
+                    <form onSubmit={handleVerifyOtpCode} className="space-y-3 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">
+                      <div>
+                        <label
+                          htmlFor="email-otp-code"
+                          className="block text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-1"
+                        >
+                          Enter 6-Digit Verification Code
+                        </label>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">
+                          Type the 6-digit code sent to your email address to verify immediately.
+                        </p>
+                        <input
+                          id="email-otp-code"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          value={otpCode}
+                          onChange={(e) => {
+                            const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 6);
+                            setOtpCode(digitsOnly);
+                            if (fieldErrors.otpCode) {
+                              setFieldErrors((prev) => ({ ...prev, otpCode: '' }));
+                            }
+                          }}
+                          placeholder="000000"
+                          className="w-full px-3 py-2.5 text-center text-lg font-mono font-bold tracking-[0.35em] tabular-nums bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-300 dark:placeholder:text-zinc-600 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-ssu-maroon-700 focus:border-ssu-maroon-700"
+                        />
+                        {fieldErrors.otpCode && (
+                          <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                            {fieldErrors.otpCode}
+                          </p>
+                        )}
+                      </div>
 
-                    <div className="space-y-2.5 pt-1">
+                      <div className="space-y-2">
+                        <button
+                          type="submit"
+                          disabled={
+                            verifyingOtp ||
+                            sendingOtp ||
+                            verifyingEmail ||
+                            resendingEmail ||
+                            otpCode.length !== 6
+                          }
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-ssu-maroon-700 hover:bg-ssu-maroon-800 rounded-lg transition-colors disabled:opacity-60"
+                        >
+                          <KeyRound className="w-4 h-4" aria-hidden="true" />
+                          <span>
+                            {verifyingOtp ? 'Verifying Code...' : 'Verify 6-Digit Code'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={sendingOtp || verifyingOtp || otpCooldown > 0}
+                          onClick={handleSendOtpCode}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors disabled:opacity-60 tabular-nums"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>
+                            {sendingOtp
+                              ? 'Sending 6-Digit Code...'
+                              : otpCooldown > 0
+                              ? `Resend 6-Digit Code (${otpCooldown}s)`
+                              : otpChallengeId
+                              ? 'Resend 6-Digit Code'
+                              : 'Send 6-Digit Code to Email'}
+                          </span>
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="relative flex items-center py-0.5">
+                      <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800" />
+                      <span className="shrink mx-3 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                        or verify via inbox link
+                      </span>
+                      <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800" />
+                    </div>
+
+                    <div className="space-y-2">
                       <button
                         type="button"
-                        disabled={verifyingEmail || resendingEmail}
+                        disabled={verifyingEmail || resendingEmail || verifyingOtp}
                         onClick={handleCheckEmailVerification}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-ssu-maroon-700 hover:bg-ssu-maroon-800 rounded-lg transition-colors disabled:opacity-60"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-60"
                       >
-                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <span>
                           {verifyingEmail
                             ? 'Checking Verification...'
-                            : "I've Verified My Email — Continue"}
+                            : "I've Clicked the Email Link — Continue"}
                         </span>
                       </button>
 
@@ -333,21 +485,21 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                         type="button"
                         disabled={resendingEmail || verifyingEmail || resendCooldown > 0}
                         onClick={handleResendVerificationEmail}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-60 tabular-nums"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors disabled:opacity-60 tabular-nums"
                       >
                         <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>
                           {resendingEmail
-                            ? 'Sending Verification Email...'
+                            ? 'Sending Verification Link...'
                             : resendCooldown > 0
-                            ? `Resend Verification Email (${resendCooldown}s)`
-                            : 'Resend Verification Email'}
+                            ? `Resend Inbox Link (${resendCooldown}s)`
+                            : 'Resend Inbox Verification Link'}
                         </span>
                       </button>
 
                       <button
                         type="button"
-                        disabled={verifyingEmail || resendingEmail}
+                        disabled={verifyingEmail || resendingEmail || verifyingOtp || sendingOtp}
                         onClick={handleBackFromVerification}
                         className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
                       >

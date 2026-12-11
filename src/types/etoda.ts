@@ -155,6 +155,8 @@ export interface AuthSession {
   dispatcherProfile?: DispatcherProfile | null;
   loginAllowed?: boolean;
   message?: string;
+  otpChallengeId?: string | null;
+  otpDeliveryAvailable?: boolean;
 }
 
 export type SosEmergencyType =

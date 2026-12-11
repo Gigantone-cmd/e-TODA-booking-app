@@ -113,6 +113,25 @@ authRouter.post('/email/verify-firebase', async (req, res, next) => {
   }
 });
 
+authRouter.post('/email/send-otp', async (req, res, next) => {
+  try {
+    const result = await authService.sendEmailOtpForAccount(req.body?.email);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/email/verify-otp', async (req, res, next) => {
+  try {
+    const session = await authService.verifyEmailOtpForUser(req.body || {});
+    setSessionCookie(res, session.token);
+    res.json(session);
+  } catch (err) {
+    next(err);
+  }
+});
+
 authRouter.post('/login', async (req, res, next) => {
   try {
     const session = await authService.login(req.body || {});

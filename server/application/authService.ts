@@ -15,6 +15,7 @@ import {
   formatVerifiedPhoneNumber,
   normalizePhMobileNumber,
 } from '../infrastructure/phoneNumber.ts';
+import { emailOtpService } from './emailOtpService.ts';
 
 const SESSION_SECRET =
   process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -35,6 +36,8 @@ export interface AuthSessionResult {
   dispatcherProfile?: DispatcherProfile | null;
   loginAllowed?: boolean;
   message?: string;
+  otpChallengeId?: string | null;
+  otpDeliveryAvailable?: boolean;
 }
 
 export class ServiceError extends Error {
@@ -288,6 +291,17 @@ export const authService = {
     });
 
     const loginAllowed = !isFirebaseLinked || isEmailVerified;
+    const otpDeliveryAvailable = emailOtpService.isConfigured();
+    let otpChallengeId: string | null = null;
+
+    if (!loginAllowed && otpDeliveryAvailable) {
+      try {
+        const otp = await emailOtpService.sendOtp(email, fullName);
+        otpChallengeId = otp.challengeId;
+      } catch {
+        // Non-blocking: Firebase verification link remains active if SMTP fails.
+      }
+    }
 
     return {
       token: loginAllowed ? token : '',
@@ -296,9 +310,13 @@ export const authService = {
       driver,
       dispatcherProfile,
       loginAllowed,
+      otpChallengeId,
+      otpDeliveryAvailable,
       message: loginAllowed
         ? undefined
-        : `Verification email sent to ${email}. Please open your inbox and click the verification link before continuing.`,
+        : otpChallengeId
+        ? `A 6-digit verification code and inbox link have been sent to ${email}. Enter the 6-digit code below or click the link in your email to activate your account.`
+        : `Verification email sent to ${email}. Enter a 6-digit verification code or click the link in your inbox before continuing.`,
     };
   },
 
@@ -388,6 +406,96 @@ export const authService = {
         uid: input.uid,
         emailVerified: true,
       })) || user;
+
+    const token = signToken({
+      userId: user.id,
+      role: user.role,
+      exp: Date.now() + SESSION_TTL_MS,
+    });
+
+    const [studentProfile, driver, dispatcherProfile] = await Promise.all([
+      persistence.findStudentProfileByUserId(user.id),
+      persistence.findDriverByUserId(user.id),
+      persistence.findDispatcherProfileByUserId(user.id),
+    ]);
+
+    return {
+      token,
+      user: toPublicUser(user),
+      studentProfile: studentProfile || null,
+      driver: driver || null,
+      dispatcherProfile: dispatcherProfile || null,
+      loginAllowed: true,
+    };
+  },
+
+  async sendEmailOtpForAccount(
+    emailInput: unknown,
+  ): Promise<{ challengeId: string; expiresAt: string; email: string }> {
+    const email = typeof emailInput === 'string' ? emailInput.trim().toLowerCase() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new ServiceError(400, 'Please enter a valid email address.');
+    }
+
+    const user = await persistence.findUserByEmail(email);
+    if (!user) {
+      throw new ServiceError(404, 'Account not found. Please register first.');
+    }
+    if (user.emailVerified) {
+      throw new ServiceError(
+        400,
+        'This email address is already verified. You can sign in now.',
+      );
+    }
+
+    const { challengeId, expiresAt } = await emailOtpService.sendOtp(
+      user.email,
+      user.fullName,
+    );
+    return { challengeId, expiresAt, email: user.email };
+  },
+
+  async verifyEmailOtpForUser(input: {
+    email?: unknown;
+    code?: unknown;
+    challengeId?: unknown;
+  }): Promise<AuthSessionResult> {
+    const normalizedEmail =
+      typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+    const code = typeof input.code === 'string' ? input.code.trim() : '';
+    const challengeId =
+      typeof input.challengeId === 'string' && input.challengeId.trim()
+        ? input.challengeId.trim()
+        : undefined;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      throw new ServiceError(400, 'Please enter a valid email address.');
+    }
+
+    let user = await persistence.findUserByEmail(normalizedEmail);
+    if (!user) {
+      throw new ServiceError(404, 'Account not found. Please register first.');
+    }
+
+    await emailOtpService.verifyOtp({
+      email: normalizedEmail,
+      code,
+      challengeId,
+    });
+
+    user =
+      (await persistence.updateUser(user.id, {
+        emailVerified: true,
+      })) || user;
+
+    try {
+      const fbRecord = await adminAuth.getUserByEmail(user.email);
+      if (!fbRecord.emailVerified) {
+        await adminAuth.updateUser(fbRecord.uid, { emailVerified: true });
+      }
+    } catch {
+      // Best-effort sync with Firebase Auth; database verification already succeeded.
+    }
 
     const token = signToken({
       userId: user.id,

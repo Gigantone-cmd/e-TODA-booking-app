@@ -170,6 +170,31 @@ export const api = {
     return res;
   },
 
+  async sendEmailOtp(
+    email: string,
+  ): Promise<{ challengeId: string; expiresAt: string; email: string }> {
+    return request<{ challengeId: string; expiresAt: string; email: string }>(
+      '/api/auth/email/send-otp',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      },
+    );
+  },
+
+  async verifyEmailOtp(payload: {
+    email: string;
+    code: string;
+    challengeId?: string;
+  }): Promise<AuthSession> {
+    const res = await request<AuthSession>('/api/auth/email/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res.token) setAuthToken(res.token);
+    return res;
+  },
+
   async loginWithGoogle(idToken: string, role?: UserRole): Promise<AuthSession> {
     const res = await request<AuthSession>('/api/auth/google', {
       method: 'POST',
