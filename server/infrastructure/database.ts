@@ -37,6 +37,7 @@ import type {
   User,
 } from '../domain/types.ts';
 import { hashPassword } from './password.ts';
+import { JsonFilePersistence } from './jsonDatabase.ts';
 
 function getPgErrorCode(error: unknown): string | undefined {
   if (!error || typeof error !== 'object') return undefined;
@@ -1674,4 +1675,5 @@ class PostgresPersistence {
   }
 }
 
-export const persistence = new PostgresPersistence();
+export const persistence: PostgresPersistence | JsonFilePersistence =
+  hasDatabaseConfig() ? new PostgresPersistence() : new JsonFilePersistence();

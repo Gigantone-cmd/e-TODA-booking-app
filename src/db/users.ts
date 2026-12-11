@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, hasDatabaseConfig } from './index.ts';
 import { dispatcherProfiles, drivers, studentProfiles, users } from './schema.ts';
+import { persistence } from '../../server/infrastructure/database.ts';
+import { DriverAvailability, UserRole } from '../../server/domain/enums.ts';
 
 export async function getOrCreateFirebaseUser(input: {
   uid: string;
@@ -10,6 +12,70 @@ export async function getOrCreateFirebaseUser(input: {
   emailVerified?: boolean;
   preferredRole?: 'STUDENT' | 'DRIVER' | 'DISPATCHER';
 }) {
+  if (!hasDatabaseConfig()) {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const displayName =
+      (input.fullName || '').trim() ||
+      normalizedEmail.split('@')[0] ||
+      'Campus User';
+    let userRecord = await persistence.findUserByEmail(normalizedEmail);
+    if (userRecord) {
+      if (input.emailVerified && !userRecord.emailVerified) {
+        userRecord =
+          (await persistence.updateUser(userRecord.id, {
+            uid: input.uid,
+            emailVerified: true,
+          })) || userRecord;
+      }
+    } else {
+      const role =
+        input.preferredRole === 'DISPATCHER'
+          ? UserRole.DISPATCHER
+          : input.preferredRole === 'DRIVER'
+          ? UserRole.DRIVER
+          : UserRole.STUDENT;
+      userRecord = await persistence.createUser({
+        uid: input.uid,
+        email: normalizedEmail,
+        fullName: displayName,
+        passwordHash: crypto.randomBytes(24).toString('hex'),
+        role,
+        emailVerified: Boolean(input.emailVerified),
+        createdAt: new Date().toISOString(),
+      });
+    }
+    if (userRecord.role === UserRole.STUDENT) {
+      const existing = await persistence.findStudentProfileByUserId(userRecord.id);
+      if (!existing) {
+        await persistence.createStudentProfile({
+          userId: userRecord.id,
+          studentNumber: `SSU-${String(userRecord.id).padStart(4, '0')}`,
+          pickupAddress: 'SorSU Bulan Campus',
+        });
+      }
+    } else if (userRecord.role === UserRole.DRIVER) {
+      const existing = await persistence.findDriverByUserId(userRecord.id);
+      if (!existing) {
+        await persistence.createDriver({
+          userId: userRecord.id,
+          licenseNumber: `D04-${String(userRecord.id).padStart(6, '0')}`,
+          availability: DriverAvailability.AVAILABLE,
+        });
+      }
+    } else if (userRecord.role === UserRole.DISPATCHER) {
+      const existing = await persistence.findDispatcherProfileByUserId(userRecord.id);
+      if (!existing) {
+        await persistence.createDispatcherProfile({
+          userId: userRecord.id,
+          dispatcherCode: `DISP-${String(userRecord.id).padStart(4, '0')}`,
+          assignedTerminal: 'SorSU Bulan Main Gate Terminal',
+          contactNumber: '09171234500',
+        });
+      }
+    }
+    return userRecord;
+  }
+
   try {
     const normalizedEmail = input.email.trim().toLowerCase();
     const displayName =

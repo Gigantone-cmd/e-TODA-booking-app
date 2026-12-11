@@ -1,11 +1,16 @@
 {
   "counters": {
-    "users": 7,
-    "studentProfiles": 3,
+    "users": 8,
+    "emailOtpChallenges": 0,
+    "phoneOtpChallenges": 0,
+    "studentProfiles": 4,
     "drivers": 3,
+    "dispatcherProfiles": 1,
     "bookings": 7,
     "trips": 3,
-    "notifications": 10
+    "notifications": 10,
+    "driverReviews": 0,
+    "sosAlerts": 1
   },
   "users": [
     {
@@ -14,7 +19,11 @@
       "email": "dispatcher@sorsu-etoda.ph",
       "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
       "role": "DISPATCHER",
-      "createdAt": "2026-11-13T07:51:18.562Z"
+      "createdAt": "2026-11-13T07:51:18.562Z",
+      "emailVerified": true,
+      "phoneVerified": false,
+      "contactNumber": null,
+      "profilePictureUrl": null
     },
     {
       "id": 2,
@@ -22,7 +31,11 @@
       "email": "student1@sorsu.edu.ph",
       "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
       "role": "STUDENT",
-      "createdAt": "2026-11-13T10:11:18.562Z"
+      "createdAt": "2026-11-13T10:11:18.562Z",
+      "emailVerified": true,
+      "phoneVerified": false,
+      "contactNumber": null,
+      "profilePictureUrl": null
     },
     {
       "id": 3,
@@ -30,7 +43,11 @@
       "email": "student2@sorsu.edu.ph",
       "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
       "role": "STUDENT",
-      "createdAt": "2026-11-13T11:51:18.562Z"
+      "createdAt": "2026-11-13T11:51:18.562Z",
+      "emailVerified": true,
+      "phoneVerified": false,
+      "contactNumber": null,
+      "profilePictureUrl": null
     },
     {
       "id": 4,
@@ -38,7 +55,11 @@
       "email": "student3@sorsu.edu.ph",
       "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
       "role": "STUDENT",
-      "createdAt": "2026-11-13T13:31:18.562Z"
+      "createdAt": "2026-11-13T13:31:18.562Z",
+      "emailVerified": true,
+      "phoneVerified": false,
+      "contactNumber": null,
+      "profilePictureUrl": null
     },
     {
       "id": 5,
@@ -46,7 +67,11 @@
       "email": "driver1@sorsu-etoda.ph",
       "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
       "role": "DRIVER",
-      "createdAt": "2026-11-13T15:11:18.562Z"
+      "createdAt": "2026-11-13T15:11:18.562Z",
+      "emailVerified": true,
+      "phoneVerified": false,
+      "contactNumber": null,
+      "profilePictureUrl": null
     },
     {
       "id": 6,
@@ -54,7 +79,11 @@
       "email": "driver2@sorsu-etoda.ph",
       "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
       "role": "DRIVER",
-      "createdAt": "2026-11-13T16:01:18.562Z"
+      "createdAt": "2026-11-13T16:01:18.562Z",
+      "emailVerified": true,
+      "phoneVerified": false,
+      "contactNumber": null,
+      "profilePictureUrl": null
     },
     {
       "id": 7,
@@ -62,9 +91,28 @@
       "email": "driver3@sorsu-etoda.ph",
       "passwordHash": "0474705efd2beb9c986881021b353ced:6852ba4e3a14eda4da9f56f41de8ed8dee43e87f590e933fae23bf384c35179ceb9521f71c244ad261f984de02a6d37863204fab85210121cf6d32b7e9077c03",
       "role": "DRIVER",
-      "createdAt": "2026-11-13T16:51:18.562Z"
+      "createdAt": "2026-11-13T16:51:18.562Z",
+      "emailVerified": true,
+      "phoneVerified": false,
+      "contactNumber": null,
+      "profilePictureUrl": null
+    },
+    {
+      "id": 8,
+      "uid": "fb-test-uid",
+      "fullName": "Fallback Tester",
+      "email": "fallback-test@sorsu.edu.ph",
+      "passwordHash": "d10f8c5e650eb39fe7ac57daaa20efc0:e99c4ca0cdd65fbfef88491275c10876fc0276d4fbe82ccc4803f46fa1f0b5125c5e20944d69ac626771bac612e8e113b59d3f0f1ebed9895599c6b36543ff2d",
+      "role": "STUDENT",
+      "contactNumber": null,
+      "phoneVerified": false,
+      "emailVerified": true,
+      "profilePictureUrl": null,
+      "createdAt": "2026-12-11T05:00:25.268Z"
     }
   ],
+  "emailOtpChallenges": [],
+  "phoneOtpChallenges": [],
   "studentProfiles": [
     {
       "id": 1,
@@ -83,6 +131,12 @@
       "userId": 4,
       "studentNumber": "2022-0731-B",
       "pickupAddress": "Fabrica Road Dormitory, Bulan"
+    },
+    {
+      "id": 4,
+      "userId": 8,
+      "studentNumber": "2026-7777-B",
+      "pickupAddress": "Zone 8, Bulan"
     }
   ],
   "drivers": [
@@ -105,6 +159,15 @@
       "availability": "UNAVAILABLE"
     }
   ],
+  "dispatcherProfiles": [
+    {
+      "id": 1,
+      "userId": 1,
+      "dispatcherCode": "DISP-BULAN-01",
+      "assignedTerminal": "SorSU Bulan Main Gate Terminal",
+      "contactNumber": "09171234500"
+    }
+  ],
   "bookings": [
     {
       "id": 1,
@@ -115,7 +178,16 @@
       "contactNumber": "09171234501",
       "status": "PENDING",
       "notes": "Morning 8:00 AM laboratory class",
-      "createdAt": "2026-11-14T07:33:18.562Z"
+      "createdAt": "2026-11-14T07:33:18.562Z",
+      "destination": "SorSU Bulan Main Gate",
+      "fareAmount": 20,
+      "paymentMethod": "CASH",
+      "paymentStatus": "UNPAID",
+      "paymentReference": null,
+      "paidAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "archivedByUserId": null
     },
     {
       "id": 2,
@@ -126,7 +198,16 @@
       "contactNumber": "09182345612",
       "status": "ASSIGNED",
       "notes": "2 passengers with project boards",
-      "createdAt": "2026-11-14T07:09:18.562Z"
+      "createdAt": "2026-11-14T07:09:18.562Z",
+      "destination": "SorSU Bulan Main Gate",
+      "fareAmount": 20,
+      "paymentMethod": "CASH",
+      "paymentStatus": "UNPAID",
+      "paymentReference": null,
+      "paidAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "archivedByUserId": null
     },
     {
       "id": 3,
@@ -137,7 +218,16 @@
       "contactNumber": "09993456723",
       "status": "IN_PROGRESS",
       "notes": "Front gate waiting shed",
-      "createdAt": "2026-11-14T06:46:18.562Z"
+      "createdAt": "2026-11-14T06:46:18.562Z",
+      "destination": "SorSU Bulan Main Gate",
+      "fareAmount": 20,
+      "paymentMethod": "CASH",
+      "paymentStatus": "UNPAID",
+      "paymentReference": null,
+      "paidAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "archivedByUserId": null
     },
     {
       "id": 4,
@@ -148,7 +238,16 @@
       "contactNumber": "09171234501",
       "status": "COMPLETED",
       "notes": "Afternoon dismissal trip",
-      "createdAt": "2026-11-14T03:51:18.562Z"
+      "createdAt": "2026-11-14T03:51:18.562Z",
+      "destination": "SorSU Bulan Main Gate",
+      "fareAmount": 20,
+      "paymentMethod": "CASH",
+      "paymentStatus": "UNPAID",
+      "paymentReference": null,
+      "paidAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "archivedByUserId": null
     },
     {
       "id": 5,
@@ -159,7 +258,16 @@
       "contactNumber": "09182345612",
       "status": "CANCELLED",
       "notes": "Class moved online",
-      "createdAt": "2026-11-14T01:51:18.562Z"
+      "createdAt": "2026-11-14T01:51:18.562Z",
+      "destination": "SorSU Bulan Main Gate",
+      "fareAmount": 20,
+      "paymentMethod": "CASH",
+      "paymentStatus": "UNPAID",
+      "paymentReference": null,
+      "paidAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "archivedByUserId": null
     },
     {
       "id": 6,
@@ -169,7 +277,16 @@
       "scheduledAt": "2026-11-14T08:28:00.000Z",
       "contactNumber": "09171234501",
       "status": "PENDING",
-      "createdAt": "2026-11-14T08:00:50.742Z"
+      "createdAt": "2026-11-14T08:00:50.742Z",
+      "destination": "SorSU Bulan Main Gate",
+      "fareAmount": 20,
+      "paymentMethod": "CASH",
+      "paymentStatus": "UNPAID",
+      "paymentReference": null,
+      "paidAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "archivedByUserId": null
     },
     {
       "id": 7,
@@ -180,7 +297,15 @@
       "scheduledAt": "2026-11-14T09:11:30.627Z",
       "contactNumber": "09171234501",
       "status": "CANCELLED",
-      "createdAt": "2026-11-14T08:11:30.631Z"
+      "createdAt": "2026-11-14T08:11:30.631Z",
+      "fareAmount": 20,
+      "paymentMethod": "CASH",
+      "paymentStatus": "UNPAID",
+      "paymentReference": null,
+      "paidAt": null,
+      "isArchived": false,
+      "archivedAt": null,
+      "archivedByUserId": null
     }
   ],
   "trips": [
@@ -286,6 +411,26 @@
       "message": "Booking #BK-0007 was cancelled by student Julius Glomar.",
       "createdAt": "2026-11-14T08:11:30.639Z",
       "isRead": false
+    }
+  ],
+  "driverReviews": [],
+  "sosAlerts": [
+    {
+      "id": 1,
+      "senderUserId": 8,
+      "senderRole": "STUDENT",
+      "bookingId": null,
+      "emergencyType": "ROADSIDE_BREAKDOWN",
+      "locationLabel": "SorSU Main Gate",
+      "latitude": null,
+      "longitude": null,
+      "details": null,
+      "status": "ACTIVE",
+      "acknowledgedByUserId": null,
+      "acknowledgedAt": null,
+      "resolvedAt": null,
+      "resolutionNote": null,
+      "createdAt": "2026-12-11T05:00:25.347Z"
     }
   ]
 }
