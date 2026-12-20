@@ -47,10 +47,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [sendingOtp, setSendingOtp] = useState(false);
-<<<<<<< HEAD
   const [loginOtpMode, setLoginOtpMode] = useState(false);
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -76,7 +73,6 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
     try {
       if (mode === 'login') {
         const session = await api.login({ email, password });
-<<<<<<< HEAD
         if (session.loginAllowed === false) {
           setLoginOtpMode(true);
           setPendingVerificationEmail(session.user.email);
@@ -88,8 +84,6 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
           setOtpCooldown(60);
           return;
         }
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
         onAuthenticated(session);
         return;
       }
@@ -116,10 +110,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
       const session = await api.register(payload, fbResult.idToken);
 
       if (session.loginAllowed === false) {
-<<<<<<< HEAD
         setLoginOtpMode(false);
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
         setPendingVerificationEmail(session.user.email);
         setOtpCode('');
         setOtpChallengeId(session.otpChallengeId || null);
@@ -139,10 +130,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
       if (err instanceof ApiClientError) {
         if (err.verificationRequired && err.email) {
           await signInFirebaseEmailUser(err.email, password).catch(() => undefined);
-<<<<<<< HEAD
           setLoginOtpMode(false);
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
           setPendingVerificationEmail(err.email);
           setOtpCode('');
           setOtpChallengeId(null);
@@ -185,10 +173,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
       const session = await api.verifyFirebaseEmail(result.idToken);
       setPendingVerificationEmail(null);
       setVerificationNotice(null);
-<<<<<<< HEAD
       setLoginOtpMode(false);
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
       onAuthenticated(session);
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -251,10 +236,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
       setVerificationNotice(null);
       setOtpCode('');
       setOtpChallengeId(null);
-<<<<<<< HEAD
       setLoginOtpMode(false);
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
       onAuthenticated(session);
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -303,10 +285,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
     setOtpCode('');
     setOtpChallengeId(null);
     setOtpCooldown(0);
-<<<<<<< HEAD
     setLoginOtpMode(false);
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
     setFieldErrors({});
     setError(null);
     setMode('login');
@@ -394,11 +373,7 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                       </div>
                       <div>
                         <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-<<<<<<< HEAD
                           {loginOtpMode ? 'Enter Your Login Code' : 'Verify Your Email Address'}
-=======
-                          Verify Your Email Address
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
                         </h2>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
                           Account:{' '}
@@ -433,7 +408,6 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                           htmlFor="email-otp-code"
                           className="block text-xs font-bold text-zinc-900 dark:text-zinc-100 mb-1"
                         >
-<<<<<<< HEAD
                           {loginOtpMode
                             ? 'Enter 6-Digit Login Code'
                             : 'Enter 6-Digit Verification Code'}
@@ -442,12 +416,6 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                           {loginOtpMode
                             ? 'Type the 6-digit code sent to your email address to finish signing in.'
                             : 'Type the 6-digit code sent to your email address to verify immediately.'}
-=======
-                          Enter 6-Digit Verification Code
-                        </label>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">
-                          Type the 6-digit code sent to your email address to verify immediately.
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
                         </p>
                         <input
                           id="email-otp-code"
@@ -511,7 +479,6 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                       </div>
                     </form>
 
-<<<<<<< HEAD
                     {!loginOtpMode && (
                       <>
                         <div className="relative flex items-center py-0.5">
@@ -555,66 +522,20 @@ export function LandingAuthView({ onAuthenticated }: LandingAuthViewProps) {
                         </div>
                       </>
                     )}
-=======
-                    <div className="relative flex items-center py-0.5">
-                      <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800" />
-                      <span className="shrink mx-3 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-                        or verify via inbox link
-                      </span>
-                      <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800" />
-                    </div>
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
 
                     <div className="space-y-2">
                       <button
                         type="button"
-<<<<<<< HEAD
-=======
-                        disabled={verifyingEmail || resendingEmail || verifyingOtp}
-                        onClick={handleCheckEmailVerification}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-60"
-                      >
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        <span>
-                          {verifyingEmail
-                            ? 'Checking Verification...'
-                            : "I've Clicked the Email Link — Continue"}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={resendingEmail || verifyingEmail || resendCooldown > 0}
-                        onClick={handleResendVerificationEmail}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors disabled:opacity-60 tabular-nums"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>
-                          {resendingEmail
-                            ? 'Sending Verification Link...'
-                            : resendCooldown > 0
-                            ? `Resend Inbox Link (${resendCooldown}s)`
-                            : 'Resend Inbox Verification Link'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
                         disabled={verifyingEmail || resendingEmail || verifyingOtp || sendingOtp}
                         onClick={handleBackFromVerification}
                         className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-<<<<<<< HEAD
                         <span>
                           {loginOtpMode
                             ? 'Back to Sign In'
                             : 'Use a Different Email / Back to Sign In'}
                         </span>
-=======
-                        <span>Use a Different Email / Back to Sign In</span>
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
                       </button>
                     </div>
                   </div>

@@ -1,16 +1,9 @@
 {
   "counters": {
-<<<<<<< HEAD
     "users": 9,
     "emailOtpChallenges": 1,
     "phoneOtpChallenges": 0,
     "studentProfiles": 5,
-=======
-    "users": 8,
-    "emailOtpChallenges": 0,
-    "phoneOtpChallenges": 0,
-    "studentProfiles": 4,
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
     "drivers": 3,
     "dispatcherProfiles": 1,
     "bookings": 7,
@@ -116,7 +109,6 @@
       "emailVerified": true,
       "profilePictureUrl": null,
       "createdAt": "2026-12-11T05:00:25.268Z"
-<<<<<<< HEAD
     },
     {
       "id": 9,
@@ -145,11 +137,6 @@
       "createdAt": "2026-12-20T10:32:55.747Z"
     }
   ],
-=======
-    }
-  ],
-  "emailOtpChallenges": [],
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
   "phoneOtpChallenges": [],
   "studentProfiles": [
     {
@@ -175,15 +162,12 @@
       "userId": 8,
       "studentNumber": "2026-7777-B",
       "pickupAddress": "Zone 8, Bulan"
-<<<<<<< HEAD
     },
     {
       "id": 5,
       "userId": 9,
       "studentNumber": "132212",
       "pickupAddress": "hlhk"
-=======
->>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
     }
   ],
   "drivers": [
