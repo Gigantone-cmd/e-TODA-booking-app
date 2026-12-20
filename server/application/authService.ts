@@ -110,6 +110,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
+<<<<<<< HEAD
 /**
  * When REQUIRE_LOGIN_OTP=true and SMTP is configured, every email/password
  * login must be confirmed with a 6-digit code sent to the user's email.
@@ -118,6 +119,8 @@ function loginOtpRequired(): boolean {
   return process.env.REQUIRE_LOGIN_OTP === 'true' && emailOtpService.isConfigured();
 }
 
+=======
+>>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
 export const authService = {
   async validateRegistration(input: {
     fullName?: string;
@@ -367,6 +370,7 @@ export const authService = {
       }
     }
 
+<<<<<<< HEAD
     // Login OTP (2FA): password was correct, now require the emailed 6-digit code.
     // No session token is issued here; /api/auth/email/verify-otp issues it.
     if (loginOtpRequired()) {
@@ -384,6 +388,8 @@ export const authService = {
       };
     }
 
+=======
+>>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
     const token = signToken({
       userId: user.id,
       role: user.role,
@@ -466,8 +472,12 @@ export const authService = {
     if (!user) {
       throw new ServiceError(404, 'Account not found. Please register first.');
     }
+<<<<<<< HEAD
     // Allow resending for already-verified accounts when login OTP is enabled.
     if (user.emailVerified && !loginOtpRequired()) {
+=======
+    if (user.emailVerified) {
+>>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
       throw new ServiceError(
         400,
         'This email address is already verified. You can sign in now.',
@@ -1013,4 +1023,8 @@ export const authService = {
       throw new ServiceError(404, 'Account not found.');
     }
   },
+<<<<<<< HEAD
 };
+=======
+};
+>>>>>>> 9a7eb11d5fc74cc0cbb7ffde6cbf53bb2c270fb2
