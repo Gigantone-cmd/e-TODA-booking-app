@@ -1,9 +1,9 @@
 {
   "counters": {
-    "users": 9,
-    "emailOtpChallenges": 1,
+    "users": 10,
+    "emailOtpChallenges": 2,
     "phoneOtpChallenges": 0,
-    "studentProfiles": 5,
+    "studentProfiles": 6,
     "drivers": 3,
     "dispatcherProfiles": 1,
     "bookings": 7,
@@ -122,6 +122,19 @@
       "emailVerified": true,
       "profilePictureUrl": null,
       "createdAt": "2026-12-20T10:32:55.687Z"
+    },
+    {
+      "id": 10,
+      "uid": "2ZGPQWQx9nSUwlKs9GuzdnX7jMo2",
+      "fullName": "Niño Gigantone",
+      "email": "ninogigantone314@gmail.com",
+      "passwordHash": "d9d2b3604cd98b422d256724d2117b63:55ed9f379b8b2efb140caa99dd6afde86a6e80a34f162af65d008ec5ba88f3f754a535253c5cb58c667d7d9ce64e93e75c309a67afedd9bc5b10f421f1b7f69c",
+      "role": "STUDENT",
+      "contactNumber": null,
+      "phoneVerified": false,
+      "emailVerified": true,
+      "profilePictureUrl": null,
+      "createdAt": "2026-12-20T12:24:12.815Z"
     }
   ],
   "emailOtpChallenges": [
@@ -135,6 +148,17 @@
       "expiresAt": "2026-12-20T10:42:55.747Z",
       "consumedAt": "2026-12-20T10:33:22.782Z",
       "createdAt": "2026-12-20T10:32:55.747Z"
+    },
+    {
+      "id": 2,
+      "challengeId": "5d81fcdc-2b4f-40e9-a876-c96466a438b3",
+      "email": "ninogigantone314@gmail.com",
+      "otpHash": "c7683eec6ef670369b0d1fe9bdd6b581eca546eaac94afc880597db59a38307f",
+      "salt": "88ad0a3cd000a8055b7762bb1c7d9d89",
+      "attempts": 1,
+      "expiresAt": "2026-12-20T12:34:12.875Z",
+      "consumedAt": "2026-12-20T12:24:44.485Z",
+      "createdAt": "2026-12-20T12:24:12.875Z"
     }
   ],
   "phoneOtpChallenges": [],
@@ -168,6 +192,12 @@
       "userId": 9,
       "studentNumber": "132212",
       "pickupAddress": "hlhk"
+    },
+    {
+      "id": 6,
+      "userId": 10,
+      "studentNumber": "147258",
+      "pickupAddress": "zone 1"
     }
   ],
   "drivers": [

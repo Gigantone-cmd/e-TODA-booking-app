@@ -5,7 +5,22 @@ import { ServiceError } from './authService.ts';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
+const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
 
+/** Brevo HTTP API (works on Render free, which blocks SMTP ports). */
+function getBrevoConfig() {
+  const apiKey = (process.env.BREVO_API_KEY || '').trim();
+  const direct = (process.env.MAIL_FROM_EMAIL || '').trim();
+  const smtpFrom = (process.env.SMTP_FROM || '').trim();
+  const match = smtpFrom.match(/<([^>]+)>/);
+  const senderEmail = direct || (match ? match[1] : smtpFrom).trim();
+  if (apiKey && senderEmail) {
+    return { apiKey, senderEmail };
+  }
+  return null;
+}
+
+/** SMTP (works on localhost / paid hosts). */
 function getSmtpConfig() {
   const host = (process.env.SMTP_HOST || '').trim();
   const user = (process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
@@ -41,25 +56,35 @@ function verifyOtpHash(code: string, salt: string, expectedHex: string): boolean
   return crypto.timingSafeEqual(derived, expected);
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export const emailOtpService = {
   isConfigured(): boolean {
-    return Boolean(getSmtpConfig());
+    return Boolean(getBrevoConfig() || getSmtpConfig());
   },
 
   async sendOtp(
     email: string,
     fullName?: string,
   ): Promise<{ challengeId: string; expiresAt: string }> {
-    const smtp = getSmtpConfig();
-    if (!smtp) {
+    const brevo = getBrevoConfig();
+    const smtp = brevo ? null : getSmtpConfig();
+    if (!brevo && !smtp) {
       throw new ServiceError(
         503,
-        '6-digit email code delivery is not configured on the server yet (add SMTP_HOST, SMTP_USER, SMTP_PASS or GMAIL_USER, GMAIL_APP_PASSWORD in environment variables). You can still verify using the Firebase link sent to your inbox.',
+        '6-digit email code delivery is not configured on the server yet (add BREVO_API_KEY and MAIL_FROM_EMAIL, or SMTP_HOST, SMTP_USER, SMTP_PASS). You can still verify using the Firebase link sent to your inbox.',
       );
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const code = String(crypto.randomInt(100000, 1000000));
+    const code = String(crypto.randomInt(100000, 1000000)); // always 6 digits
     const salt = crypto.randomBytes(16).toString('hex');
     const otpHash = hashOtpCode(code, salt);
     const challengeId = crypto.randomUUID();
@@ -78,42 +103,62 @@ export const emailOtpService = {
       createdAt,
     });
 
-    const transporter = nodemailer.createTransport({
-      host: smtp.host,
-      port: smtp.port,
-      secure: smtp.secure,
-      auth: {
-        user: smtp.user,
-        pass: smtp.pass,
-      },
-    });
-
     const greetingName = (fullName || '').trim() || 'Commuter';
-    const safeGreetingHtml = greetingName
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-
-    try {
-      await transporter.sendMail({
-        from: `"e-TODA Bulan" <${smtp.from}>`,
-        to: normalizedEmail,
-        subject: 'Your e-TODA Bulan 6-Digit Verification Code',
-        text: `Hello ${greetingName},\n\nYour 6-digit e-TODA Bulan email verification code is: ${code}\n\nThis code expires in 10 minutes. If you did not request this, you can safely ignore this email.`,
-        html: `
+    const safeGreetingHtml = escapeHtml(greetingName);
+    const subject = 'Your e-TODA Bulan 6-Digit Verification Code';
+    const text = `Hello ${greetingName},\n\nYour 6-digit e-TODA Bulan email verification code is: ${code}\n\nThis code expires in 10 minutes. If you did not request this, you can safely ignore this email.`;
+    const html = `
           <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #18181b;">
             <h2 style="color: #7f1d1d; margin-bottom: 8px;">e-TODA Bulan Email Verification</h2>
             <p style="font-size: 14px; line-height: 1.5;">Hello ${safeGreetingHtml},</p>
-            <p style="font-size: 14px; line-height: 1.5;">Enter this 6-digit verification code to activate your account:</p>
+            <p style="font-size: 14px; line-height: 1.5;">Enter this 6-digit verification code to continue:</p>
             <div style="margin: 20px 0; padding: 14px 20px; background: #f4f4f5; border-radius: 10px; text-align: center; font-size: 28px; font-weight: bold; letter-spacing: 8px; font-family: monospace; color: #18181b;">
               ${code}
             </div>
             <p style="font-size: 12px; color: #52525b;">This code expires in 10 minutes.</p>
           </div>
-        `,
-      });
+        `;
+
+    try {
+      if (brevo) {
+        const response = await fetch(BREVO_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            accept: 'application/json',
+            'content-type': 'application/json',
+            'api-key': brevo.apiKey,
+          },
+          body: JSON.stringify({
+            sender: { name: 'e-TODA Bulan', email: brevo.senderEmail },
+            to: [{ email: normalizedEmail, name: greetingName }],
+            subject,
+            htmlContent: html,
+            textContent: text,
+          }),
+        });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '');
+          console.error(`Brevo API error ${response.status}:`, detail);
+          throw new Error(`Email service responded with status ${response.status}`);
+        }
+      } else if (smtp) {
+        const transporter = nodemailer.createTransport({
+          host: smtp.host,
+          port: smtp.port,
+          secure: smtp.secure,
+          auth: {
+            user: smtp.user,
+            pass: smtp.pass,
+          },
+        });
+        await transporter.sendMail({
+          from: `"e-TODA Bulan" <${smtp.from}>`,
+          to: normalizedEmail,
+          subject,
+          text,
+          html,
+        });
+      }
     } catch (err) {
       await persistence.deleteEmailOtpChallenge(challengeId).catch(() => undefined);
       throw new ServiceError(
